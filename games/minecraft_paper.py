@@ -1,3 +1,5 @@
+import os
+import shutil
 import subprocess
 import requests
 from pathlib import Path
@@ -7,6 +9,37 @@ from games.base_game import BaseGameServer
 class MinecraftPaperServer(BaseGameServer):
     BASE_URL = "https://fill.papermc.io/v3/projects/paper"
     HEADERS = {"User-Agent": "KiraNet/1.0"}
+
+    @staticmethod
+    def _find_java_executable() -> str:
+        # 1. Buscar primero en el PATH del sistema
+        java_in_path = shutil.which("java")
+        if java_in_path:
+            return f'"{java_in_path}"'
+
+        # 2. Buscar en rutas estándar de Windows (Adoptium, Oracle, Microsoft JDK, etc.)
+        search_roots = [
+            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Java",
+            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Eclipse Adoptium",
+            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Microsoft",
+            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "BellSoft",
+            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Zulu",
+        ]
+
+        found_javas = []
+        for root in search_roots:
+            if root.exists():
+                found_javas.extend(root.rglob("bin/java.exe"))
+
+        if found_javas:
+            # Tomar la versión más reciente encontrada
+            latest_java = sorted(found_javas)[-1]
+            return f'"{latest_java}"'
+
+        raise RuntimeError(
+            "No se encontró Java instalado en el equipo. "
+            "Instala Java 21 (Eclipse Temurin / Adoptium) para ejecutar servidores de Minecraft."
+        )
 
     def get_available_versions(self) -> list[str]:
         response = requests.get(self.BASE_URL, headers=self.HEADERS, timeout=10)
@@ -44,6 +77,8 @@ class MinecraftPaperServer(BaseGameServer):
         return destination
 
     def apply_config(self, config: dict) -> None:
+        java_cmd = self._find_java_executable()
+
         # 1. Generar eula.txt
         eula_path = self.server_dir / "eula.txt"
         eula_path.write_text("eula=true\n", encoding="utf-8")
@@ -71,13 +106,13 @@ class MinecraftPaperServer(BaseGameServer):
             for key, value in properties.items():
                 f.write(f"{key}={value}\n")
 
-        # 3. Generar el script start.bat con la RAM configurada
+        # 3. Generar start.bat usando la ruta exacta de java.exe
         ram_gb = config.get("ram_gb", 4)
         bat_path = self.server_dir / "start.bat"
         bat_content = (
             f"@echo off\n"
             f"title Servidor Minecraft - {properties['motd']}\n"
-            f"java -Xms{ram_gb}G -Xmx{ram_gb}G -jar server.jar nogui\n"
+            f"{java_cmd} -Xms{ram_gb}G -Xmx{ram_gb}G -jar server.jar nogui\n"
         )
         bat_path.write_text(bat_content, encoding="utf-8")
 

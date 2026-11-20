@@ -1,5 +1,6 @@
 import os
 import socket
+import subprocess
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -15,27 +16,26 @@ ctk.set_default_color_theme("blue")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Paletas temáticas por juego
 GAME_THEMES = {
     "Minecraft (PaperMC)": {
-        "primary": "#2E7D32",       # Verde bosque principal
-        "hover": "#1B5E20",         # Verde oscuro hover
-        "accent": "#4ADE80",        # Verde brillante para títulos/detalles
-        "card_tint": "#142218",     # Fondo sutil verdoso para tarjetas
+        "primary": "#2E7D32",
+        "hover": "#1B5E20",
+        "accent": "#4ADE80",
+        "card_tint": "#142218",
         "border": "#22543D",
     },
     "Project Zomboid": {
-        "primary": "#475569",       # Gris acero principal
-        "hover": "#334155",         # Gris pizarra hover
-        "accent": "#CBD5E1",        # Gris plata claro para detalles
-        "card_tint": "#1B1F26",     # Fondo sutil gris metálico
+        "primary": "#475569",
+        "hover": "#334155",
+        "accent": "#CBD5E1",
+        "card_tint": "#1B1F26",
         "border": "#475569",
     },
     "Valheim": {
-        "primary": "#C2410C",       # Rojo/Naranja vikingo
-        "hover": "#9A3412",         # Naranja quemado hover
-        "accent": "#FB923C",        # Naranja cálido para títulos/detalles
-        "card_tint": "#241714",     # Fondo sutil rojizo oscuro
+        "primary": "#C2410C",
+        "hover": "#9A3412",
+        "accent": "#FB923C",
+        "card_tint": "#241714",
         "border": "#7C2D12",
     },
 }
@@ -45,7 +45,7 @@ class GameServerApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title("KiraNet - Crea, Configura y Juega")
-        self.geometry("1280x720")
+        self.geometry("1600x900")
         self.minsize(1280, 800)
         self.active_process = None
 
@@ -58,11 +58,10 @@ class GameServerApp(ctk.CTk):
         self._build_welcome_view()
         self._build_manager_view()
 
-        # Iniciar mostrando la vista de bienvenida a pantalla completa
         self._show_welcome()
 
     # =========================================================================
-    # VISTA 1: PANTALLA DE INICIO (PANTALLA COMPLETA)
+    # VISTA 1: PANTALLA DE INICIO
     # =========================================================================
     def _build_welcome_view(self):
         self.center_card = ctk.CTkFrame(
@@ -176,7 +175,7 @@ class GameServerApp(ctk.CTk):
         self.footer_lbl.pack(side="bottom", pady=24)
 
     # =========================================================================
-    # VISTA 2: GESTOR DE SERVIDORES (CONFIGURACIÓN + TERMINAL)
+    # VISTA 2: GESTOR DE SERVIDORES
     # =========================================================================
     def _build_manager_view(self):
         self.manager_view.grid_columnconfigure(0, weight=1, minsize=580)
@@ -184,13 +183,12 @@ class GameServerApp(ctk.CTk):
         self.manager_view.grid_rowconfigure(0, weight=1)
 
         # ================= PANEL IZQUIERDO: CONFIGURACIÓN =================
-        left_panel = ctk.CTkScrollableFrame(
+        self.left_panel = ctk.CTkScrollableFrame(
             self.manager_view, corner_radius=12, fg_color="#2B2B2B"
         )
-        left_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
+        self.left_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
 
-        # Barra superior con botón para volver a Inicio
-        nav_bar = ctk.CTkFrame(left_panel, fg_color="transparent")
+        nav_bar = ctk.CTkFrame(self.left_panel, fg_color="transparent")
         nav_bar.pack(fill="x", padx=20, pady=(12, 0))
 
         self.back_btn = ctk.CTkButton(
@@ -206,8 +204,7 @@ class GameServerApp(ctk.CTk):
         )
         self.back_btn.pack(side="left")
 
-        # --- Encabezado con ícono dinámico a la derecha ---
-        header_frame = ctk.CTkFrame(left_panel, fg_color="transparent")
+        header_frame = ctk.CTkFrame(self.left_panel, fg_color="transparent")
         header_frame.pack(fill="x", padx=20, pady=(10, 15))
 
         title_col = ctk.CTkFrame(header_frame, fg_color="transparent")
@@ -245,15 +242,15 @@ class GameServerApp(ctk.CTk):
         self.game_icon_label = ctk.CTkLabel(self.icon_box, text="", text_color="#4ADE80")
         self.game_icon_label.place(relx=0.5, rely=0.5, anchor="center")
 
-        # 1. Selector de Juego (MÁS GRANDE Y PROMINENTE)
+        # 1. Selector de Juego
         ctk.CTkLabel(
-            left_panel,
+            self.left_panel,
             text="1. Selecciona el Juego:",
             font=("Segoe UI", 15, "bold"),
             text_color="#DCE4EE",
         ).pack(anchor="w", padx=20)
         self.game_menu = ctk.CTkOptionMenu(
-            left_panel,
+            self.left_panel,
             values=["Minecraft (PaperMC)", "Project Zomboid", "Valheim"],
             width=500,
             height=48,
@@ -266,12 +263,12 @@ class GameServerApp(ctk.CTk):
 
         # 2. Carpeta de destino
         ctk.CTkLabel(
-            left_panel,
+            self.left_panel,
             text="2. Carpeta de instalación:",
             font=("Segoe UI", 14, "bold"),
             text_color="#DCE4EE",
         ).pack(anchor="w", padx=20)
-        dir_frame = ctk.CTkFrame(left_panel, fg_color="transparent")
+        dir_frame = ctk.CTkFrame(self.left_panel, fg_color="transparent")
         dir_frame.pack(fill="x", padx=20, pady=(4, 12))
 
         self.dir_entry = ctk.CTkEntry(dir_frame, width=395, height=34)
@@ -284,7 +281,7 @@ class GameServerApp(ctk.CTk):
         self.browse_btn.pack(side="left")
 
         # 3. Versión y Nombre
-        meta_frame = ctk.CTkFrame(left_panel, fg_color="transparent")
+        meta_frame = ctk.CTkFrame(self.left_panel, fg_color="transparent")
         meta_frame.pack(fill="x", padx=20, pady=(0, 12))
 
         v_col = ctk.CTkFrame(meta_frame, fg_color="transparent")
@@ -312,16 +309,16 @@ class GameServerApp(ctk.CTk):
         self.motd_entry.insert(0, "Servidor KiraNet")
         self.motd_entry.pack(pady=(4, 0), anchor="w")
 
-        # 5. RAM asignada
+        # 5. RAM asignada (Bloqueada contra la rueda del mouse)
         self.ram_label = ctk.CTkLabel(
-            left_panel,
+            self.left_panel,
             text="5. Memoria RAM asignada: 4 GB",
             font=("Segoe UI", 14, "bold"),
             text_color="#DCE4EE",
         )
         self.ram_label.pack(anchor="w", padx=20)
         self.ram_slider = ctk.CTkSlider(
-            left_panel,
+            self.left_panel,
             from_=2,
             to=16,
             number_of_steps=14,
@@ -331,9 +328,12 @@ class GameServerApp(ctk.CTk):
         self.ram_slider.set(4)
         self.ram_slider.pack(padx=20, pady=(6, 14), anchor="w")
 
+        # Desactivar que la rueda del ratón cambie el valor de la RAM
+        self._disable_slider_scroll(self.ram_slider)
+
         # 6. SECCIÓN DE RED Y CONECTIVIDAD
         self.net_frame = ctk.CTkFrame(
-            left_panel,
+            self.left_panel,
             fg_color="#142218",
             corner_radius=10,
             border_width=1,
@@ -361,7 +361,7 @@ class GameServerApp(ctk.CTk):
         self.ip_entry.insert(0, "0.0.0.0")
         self.ip_entry.grid(row=2, column=0, sticky="w", padx=(15, 5), pady=(2, 8))
 
-        ctk.CTkButton(
+        self.detect_ip_btn = ctk.CTkButton(
             self.net_frame,
             text="Detectar IP Local",
             width=120,
@@ -369,7 +369,8 @@ class GameServerApp(ctk.CTk):
             fg_color="#2B2D42",
             text_color="#FFFFFF",
             command=self._detect_local_ip,
-        ).grid(row=2, column=1, sticky="w", padx=5, pady=(2, 8))
+        )
+        self.detect_ip_btn.grid(row=2, column=1, sticky="w", padx=5, pady=(2, 8))
 
         ctk.CTkLabel(
             self.net_frame,
@@ -402,7 +403,7 @@ class GameServerApp(ctk.CTk):
 
         # 7. Contenedor dinámico según el juego elegido
         self.dynamic_frame = ctk.CTkFrame(
-            left_panel,
+            self.left_panel,
             fg_color="#1E1E24",
             corner_radius=10,
             border_width=1,
@@ -453,8 +454,8 @@ class GameServerApp(ctk.CTk):
 
         # Botones de acción inferiores
         self.create_btn = ctk.CTkButton(
-            left_panel,
-            text="Descargar y Configurar Servidor",
+            self.left_panel,
+            text="Descargar, Configurar y Ejecutar",
             height=48,
             corner_radius=10,
             fg_color="#2E7D32",
@@ -466,7 +467,7 @@ class GameServerApp(ctk.CTk):
         self.create_btn.pack(padx=20, pady=(5, 10), fill="x")
 
         self.open_folder_btn = ctk.CTkButton(
-            left_panel,
+            self.left_panel,
             text="Abrir Carpeta del Servidor",
             height=36,
             fg_color="#2B2D42",
@@ -475,6 +476,26 @@ class GameServerApp(ctk.CTk):
             command=self._open_target_folder,
         )
         self.open_folder_btn.pack(padx=20, pady=(0, 15), fill="x")
+
+        # Lista agrupada de todos los controles configurables para bloquearlos en ejecución
+        self.config_controls = [
+            self.back_btn,
+            self.game_menu,
+            self.dir_entry,
+            self.browse_btn,
+            self.version_menu,
+            self.motd_entry,
+            self.ram_slider,
+            self.ip_entry,
+            self.detect_ip_btn,
+            self.port_entry,
+            self.players_entry,
+            self.diff_menu,
+            self.mode_menu,
+            self.online_switch,
+            self.steam_pass_entry,
+            self.create_btn,
+        ]
 
         # ================= PANEL DERECHO: TERMINAL EN VIVO =================
         self.right_panel = ctk.CTkFrame(
@@ -532,11 +553,39 @@ class GameServerApp(ctk.CTk):
         )
         self.console_box.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="nsew")
         self.log_to_console(
-            "KiraNet listo. Selecciona un juego, ajusta la red y presiona 'Descargar y Configurar Servidor'."
+            "KiraNet listo. Selecciona un juego, ajusta la red y presiona 'Descargar, Configurar y Ejecutar'."
         )
 
-        # Inicializar estado del juego por defecto
         self._on_game_change("Minecraft (PaperMC)")
+
+    # ---------------- BLOQUEO DE CONTROLES Y SCROLL ----------------
+
+    def _disable_slider_scroll(self, slider: ctk.CTkSlider):
+        """Evita que la rueda del mouse altere el slider y redirige el scroll al panel."""
+        def ignore_and_scroll(event):
+            try:
+                self.left_panel._parent_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            except Exception:
+                pass
+            return "break"
+
+        slider.bind("<MouseWheel>", ignore_and_scroll)
+        if hasattr(slider, "_canvas"):
+            slider._canvas.bind("<MouseWheel>", ignore_and_scroll)
+
+    def _set_controls_locked(self, locked: bool):
+        """Bloquea o desbloquea todos los parámetros mientras el servidor corre."""
+        state = "disabled" if locked else "normal"
+        for widget in self.config_controls:
+            try:
+                widget.configure(state=state)
+            except Exception:
+                pass
+
+        if locked:
+            self.create_btn.configure(text="Servidor en Ejecución...")
+        else:
+            self.create_btn.configure(text="Descargar, Configurar y Ejecutar")
 
     # ---------------- APLICACIÓN DE TEMA POR JUEGO ----------------
 
@@ -548,21 +597,16 @@ class GameServerApp(ctk.CTk):
         card_tint = theme["card_tint"]
         border = theme["border"]
 
-        # Selector principal de juegos
         self.game_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
-
-        # Desplegables secundarios y botones principales
         self.version_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
         self.diff_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
         self.mode_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
         self.browse_btn.configure(fg_color=primary, hover_color=hover)
         self.create_btn.configure(fg_color=primary, hover_color=hover)
 
-        # Slider e interruptor
         self.ram_slider.configure(progress_color=accent, button_color=primary, button_hover_color=accent)
         self.online_switch.configure(progress_color=primary)
 
-        # Marcos, bordes y etiquetas de acento
         self.icon_box.configure(fg_color=card_tint, border_color=border)
         self.game_icon_label.configure(text_color=accent)
         self.net_frame.configure(fg_color=card_tint, border_color=border)
@@ -617,6 +661,48 @@ class GameServerApp(ctk.CTk):
         self.welcome_view.pack_forget()
         self.manager_view.pack(fill="both", expand=True)
         self._animate_manager_elements()
+
+    # ---------------- EJECUCIÓN Y CONTROL DEL SERVIDOR ----------------
+
+    def _launch_server_process(self, server, game_name: str):
+        if self.active_process and self.active_process.poll() is None:
+            self.log_to_console("[AVISO] Ya hay un servidor en ejecución. Detén el anterior primero.")
+            return
+
+        self.log_to_console(f"\n[INICIANDO] Arrancando servidor de {game_name} con tu configuración...")
+        self.active_process = server.start_server()
+        self.after(0, lambda: self.stop_btn.configure(state="normal"))
+        self.after(0, lambda: self._set_controls_locked(True))
+
+        def stream_logs():
+            try:
+                for line in self.active_process.stdout:
+                    clean = line.rstrip()
+                    if clean:
+                        self.log_to_console(clean)
+            finally:
+                code = self.active_process.wait()
+                self.log_to_console(f"\n[DETENIDO] El servidor de {game_name} finalizó (código {code}).")
+                self.after(0, lambda: self.stop_btn.configure(state="disabled"))
+                self.after(0, lambda: self._set_controls_locked(False))
+
+        threading.Thread(target=stream_logs, daemon=True).start()
+
+    def _stop_active_server(self):
+        if self.active_process and self.active_process.poll() is None:
+            self.log_to_console("\n[SISTEMA] Deteniendo servidor...")
+            try:
+                if self.active_process.stdin:
+                    self.active_process.stdin.write("stop\n")
+                    self.active_process.stdin.flush()
+            except Exception:
+                pass
+
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(self.active_process.pid)],
+                capture_output=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
 
     # ---------------- MÉTODOS DE APOYO ----------------
 
@@ -750,9 +836,8 @@ class GameServerApp(ctk.CTk):
         target_dir = self.dir_entry.get()
         selected_version = self.version_menu.get()
 
-        self.create_btn.configure(
-            state="disabled", text="Procesando... Revisa la terminal"
-        )
+        self._set_controls_locked(True)
+        self.create_btn.configure(text="Procesando... Revisa la terminal")
         self.log_to_console("\n" + "=" * 60)
         self.log_to_console(
             f"Iniciando creación de servidor: {selected_game} ({selected_version})"
@@ -793,63 +878,9 @@ class GameServerApp(ctk.CTk):
                     "\n[ÉXITO] ¡Servidor instalado y configurado! Ejecutando ahora..."
                 )
                 self._launch_server_process(server, selected_game)
-                
-                self.after(
-                    0,
-                    lambda: messagebox.showinfo(
-                        "KiraNet - Listo",
-                        f"Servidor de {selected_game} creado en:\n{target_dir}",
-                    ),
-                )
             except Exception as e:
                 self.log_to_console(f"\n[ERROR CRÍTICO] {e}")
+                self.after(0, lambda: self._set_controls_locked(False))
                 self.after(0, lambda: messagebox.showerror("Error", str(e)))
-            finally:
-                self.after(
-                    0,
-                    lambda: self.create_btn.configure(
-                        state="normal", text="Descargar y Configurar Servidor"
-                    ),
-                )
 
         threading.Thread(target=worker, daemon=True).start()
-
-    def _launch_server_process(self, server, game_name: str):
-        if self.active_process and self.active_process.poll() is None:
-            self.log_to_console("[AVISO] Ya hay un servidor en ejecución. Detén el anterior primero.")
-            return
-
-        self.log_to_console(f"\n[INICIANDO] Arrancando servidor de {game_name} con tu configuración...")
-        self.active_process = server.start_server()
-        self.after(0, lambda: self.stop_btn.configure(state="normal"))
-
-        def stream_logs():
-            try:
-                for line in self.active_process.stdout:
-                    clean = line.rstrip()
-                    if clean:
-                        self.log_to_console(clean)
-            finally:
-                code = self.active_process.wait()
-                self.log_to_console(f"\n[DETENIDO] El servidor de {game_name} finalizó (código {code}).")
-                self.after(0, lambda: self.stop_btn.configure(state="disabled"))
-
-        threading.Thread(target=stream_logs, daemon=True).start()
-
-    def _stop_active_server(self):
-        if self.active_process and self.active_process.poll() is None:
-            self.log_to_console("\n[SISTEMA] Deteniendo servidor...")
-            try:
-                # Si es Minecraft, intentamos enviar 'stop' elegante por stdin antes de terminar
-                if self.active_process.stdin:
-                    self.active_process.stdin.write("stop\n")
-                    self.active_process.stdin.flush()
-            except Exception:
-                pass
-            # Terminar árbol de procesos en Windows (cmd + java/exe)
-            import subprocess
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(self.active_process.pid)],
-                capture_output=True,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )

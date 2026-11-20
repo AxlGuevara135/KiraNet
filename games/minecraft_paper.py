@@ -1,45 +1,23 @@
-import os
-import shutil
 import subprocess
 import requests
 from pathlib import Path
 from games.base_game import BaseGameServer
+from utils.java_manager import JavaRuntimeManager
 
 
 class MinecraftPaperServer(BaseGameServer):
     BASE_URL = "https://fill.papermc.io/v3/projects/paper"
     HEADERS = {"User-Agent": "KiraNet/1.0"}
 
-    @staticmethod
-    def _find_java_executable() -> str:
-        # 1. Buscar primero en el PATH del sistema
-        java_in_path = shutil.which("java")
-        if java_in_path:
-            return f'"{java_in_path}"'
+    def __init__(self, server_dir: str, log_callback=None):
+        super().__init__(server_dir)
+        self.log_callback = log_callback
 
-        # 2. Buscar en rutas estándar de Windows (Adoptium, Oracle, Microsoft JDK, etc.)
-        search_roots = [
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Java",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Eclipse Adoptium",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Microsoft",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "BellSoft",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Zulu",
-        ]
-
-        found_javas = []
-        for root in search_roots:
-            if root.exists():
-                found_javas.extend(root.rglob("bin/java.exe"))
-
-        if found_javas:
-            # Tomar la versión más reciente encontrada
-            latest_java = sorted(found_javas)[-1]
-            return f'"{latest_java}"'
-
-        raise RuntimeError(
-            "No se encontró Java instalado en el equipo. "
-            "Instala Java 21 (Eclipse Temurin / Adoptium) para ejecutar servidores de Minecraft."
-        )
+    def _log(self, msg: str):
+        if self.log_callback:
+            self.log_callback(msg)
+        else:
+            print(msg)
 
     def get_available_versions(self) -> list[str]:
         response = requests.get(self.BASE_URL, headers=self.HEADERS, timeout=10)
@@ -66,7 +44,7 @@ class MinecraftPaperServer(BaseGameServer):
         file_name = download_info["name"]
 
         destination = self.server_dir / "server.jar"
-        print(f"Descargando {file_name}...")
+        self._log(f"Descargando {file_name}...")
 
         with requests.get(download_url, headers=self.HEADERS, stream=True, timeout=30) as r:
             r.raise_for_status()
@@ -77,7 +55,10 @@ class MinecraftPaperServer(BaseGameServer):
         return destination
 
     def apply_config(self, config: dict) -> None:
-        java_cmd = self._find_java_executable()
+        mc_version = config.get("version", "1.21.4")
+        java_cmd = JavaRuntimeManager.ensure_java_for_minecraft(
+            mc_version, log_callback=self.log_callback
+        )
 
         # 1. Generar eula.txt
         eula_path = self.server_dir / "eula.txt"
@@ -106,7 +87,7 @@ class MinecraftPaperServer(BaseGameServer):
             for key, value in properties.items():
                 f.write(f"{key}={value}\n")
 
-        # 3. Generar start.bat usando la ruta exacta de java.exe
+        # 3. Generar start.bat apuntando al Java exacto para esa versión
         ram_gb = config.get("ram_gb", 4)
         bat_path = self.server_dir / "start.bat"
         bat_content = (

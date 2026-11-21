@@ -1,5 +1,6 @@
 import json
 import os
+import queue
 import re
 import socket
 import subprocess
@@ -65,16 +66,23 @@ class GameServerApp(ctk.CTk):
         self._custom_dir_selected = False
         self.current_invite_code: str = ""
         self.current_zt_ip: str = ""
+        self._current_theme_game: str = ""
+
+        # Cola de logs para inserción por lotes (evita lag en la UI con salidas masivas)
+        self._log_queue: queue.Queue[str] = queue.Queue()
+        self._max_console_lines = 1500
 
         self.main_container = ctk.CTkFrame(self, fg_color="#161920")
         self.main_container.pack(fill="both", expand=True)
 
         self.welcome_view = ctk.CTkFrame(self.main_container, fg_color="#161920")
         self.manager_view = ctk.CTkFrame(self.main_container, fg_color="#242424")
+        self.active_panel = None
 
         self._build_welcome_view()
         self._build_manager_view()
 
+        self.after(100, self._flush_console_queue)
         self._show_welcome()
 
     # =========================================================================
@@ -608,9 +616,6 @@ class GameServerApp(ctk.CTk):
         )
         self.open_folder_btn.pack(padx=20, pady=(0, 15), fill="x")
 
-        # ================= PANEL IZQUIERDO B: CONTROL DEL SERVIDOR EN VIVO =================
-        self._build_active_server_panel()
-
         # ================= PANEL DERECHO: TERMINAL EN VIVO =================
         self.right_panel = ctk.CTkFrame(
             self.manager_view,
@@ -674,8 +679,11 @@ class GameServerApp(ctk.CTk):
         self._refresh_saved_servers()
 
     def _build_active_server_panel(self):
-        """Panel de administración en vivo que reemplaza la configuración mientras el servidor corre."""
-        self.active_panel = ctk.CTkScrollableFrame(
+        """Construye bajo demanda el panel de control en vivo (CTkFrame normal, sin ScrollableFrame lento)."""
+        if self.active_panel is not None:
+            return
+
+        self.active_panel = ctk.CTkFrame(
             self.manager_view, corner_radius=12, fg_color="#2B2B2B"
         )
 
@@ -686,11 +694,11 @@ class GameServerApp(ctk.CTk):
             border_width=1,
             border_color="#22543D",
         )
-        status_card.pack(fill="x", padx=20, pady=(18, 14))
+        status_card.pack(fill="x", padx=20, pady=(16, 12))
         self.active_status_card = status_card
 
         top_row = ctk.CTkFrame(status_card, fg_color="transparent")
-        top_row.pack(fill="x", padx=16, pady=(14, 4))
+        top_row.pack(fill="x", padx=16, pady=(12, 4))
 
         ctk.CTkLabel(
             top_row,
@@ -710,7 +718,7 @@ class GameServerApp(ctk.CTk):
         self.active_srv_title = ctk.CTkLabel(
             status_card,
             text="Servidor KiraNet",
-            font=("Segoe UI", 22, "bold"),
+            font=("Segoe UI", 21, "bold"),
             text_color="#F8FAFC",
             anchor="w",
         )
@@ -734,7 +742,7 @@ class GameServerApp(ctk.CTk):
             font=("Segoe UI", 13, "bold"),
             command=self._copy_live_invite,
         )
-        self.copy_invite_live_btn.pack(fill="x", padx=16, pady=(0, 14))
+        self.copy_invite_live_btn.pack(fill="x", padx=16, pady=(0, 12))
 
         # Jugadores Conectados
         players_card = ctk.CTkFrame(
@@ -744,7 +752,7 @@ class GameServerApp(ctk.CTk):
             border_width=1,
             border_color="#334155",
         )
-        players_card.pack(fill="x", padx=20, pady=(0, 14))
+        players_card.pack(fill="x", padx=20, pady=(0, 12))
 
         p_header = ctk.CTkFrame(players_card, fg_color="transparent")
         p_header.pack(fill="x", padx=15, pady=(10, 6))
@@ -769,13 +777,13 @@ class GameServerApp(ctk.CTk):
 
         self.players_list_box = ctk.CTkTextbox(
             players_card,
-            height=85,
+            height=75,
             font=("Segoe UI", 13),
             fg_color="#111318",
             text_color="#E2E8F0",
             corner_radius=8,
         )
-        self.players_list_box.pack(fill="x", padx=15, pady=(0, 12))
+        self.players_list_box.pack(fill="x", padx=15, pady=(0, 10))
         self.players_list_box.insert("1.0", "Ningún jugador conectado aún...")
         self.players_list_box.configure(state="disabled")
 
@@ -787,21 +795,21 @@ class GameServerApp(ctk.CTk):
             border_width=1,
             border_color="#334155",
         )
-        admin_card.pack(fill="x", padx=20, pady=(0, 14))
+        admin_card.pack(fill="x", padx=20, pady=(0, 12))
 
         ctk.CTkLabel(
             admin_card,
             text="Acciones Rápidas de Administrador",
             font=("Segoe UI", 14, "bold"),
             text_color="#F8FAFC",
-        ).pack(anchor="w", padx=15, pady=(10, 8))
+        ).pack(anchor="w", padx=15, pady=(10, 6))
 
         self.quick_actions_frame = ctk.CTkFrame(admin_card, fg_color="transparent")
-        self.quick_actions_frame.pack(fill="x", padx=15, pady=(0, 10))
+        self.quick_actions_frame.pack(fill="x", padx=15, pady=(0, 8))
         self.quick_actions_frame.grid_columnconfigure((0, 1), weight=1)
 
         op_row = ctk.CTkFrame(admin_card, fg_color="transparent")
-        op_row.pack(fill="x", padx=15, pady=(4, 14))
+        op_row.pack(fill="x", padx=15, pady=(4, 12))
 
         self.op_player_entry = ctk.CTkEntry(
             op_row,
@@ -829,7 +837,7 @@ class GameServerApp(ctk.CTk):
             border_width=1,
             border_color="#334155",
         )
-        cmd_card.pack(fill="x", padx=20, pady=(0, 16))
+        cmd_card.pack(fill="x", padx=20, pady=(0, 12))
 
         ctk.CTkLabel(
             cmd_card,
@@ -861,7 +869,7 @@ class GameServerApp(ctk.CTk):
         ).pack(side="left")
 
         raw_cmd_row = ctk.CTkFrame(cmd_card, fg_color="transparent")
-        raw_cmd_row.pack(fill="x", padx=15, pady=(0, 14))
+        raw_cmd_row.pack(fill="x", padx=15, pady=(0, 12))
 
         self.cmd_entry = ctk.CTkEntry(
             raw_cmd_row,
@@ -886,24 +894,59 @@ class GameServerApp(ctk.CTk):
         ctk.CTkButton(
             self.active_panel,
             text="Abrir Carpeta del Servidor",
-            height=38,
+            height=36,
             fg_color="#2B2D42",
             hover_color="#3A3D5B",
             text_color="#FFFFFF",
             command=self._open_target_folder,
-        ).pack(fill="x", padx=20, pady=(0, 10))
+        ).pack(fill="x", padx=20, pady=(0, 8))
 
         ctk.CTkButton(
             self.active_panel,
             text="⏹ Apagar Servidor y Volver a Configuración",
-            height=46,
+            height=44,
             corner_radius=10,
             fg_color="#991B1B",
             hover_color="#7F1D1D",
             text_color="#FFFFFF",
             font=("Segoe UI", 14, "bold"),
             command=self._stop_active_server,
-        ).pack(fill="x", padx=20, pady=(0, 20))
+        ).pack(fill="x", padx=20, pady=(0, 16))
+
+    # ---------------- COLA DE LOGS POR LOTES (SIN LAG DE UI) ----------------
+
+    def log_to_console(self, message: str):
+        self._log_queue.put(message)
+
+    def _flush_console_queue(self):
+        if not self._log_queue.empty():
+            batch: list[str] = []
+            while not self._log_queue.empty():
+                try:
+                    batch.append(self._log_queue.get_nowait())
+                except queue.Empty:
+                    break
+
+            if batch and self.console_box.winfo_exists():
+                self.console_box.insert("end", "\n".join(batch) + "\n")
+
+                total_lines = int(self.console_box.index("end-1c").split(".")[0])
+                if total_lines > self._max_console_lines:
+                    excess = total_lines - self._max_console_lines
+                    self.console_box.delete("1.0", f"{excess + 1}.0")
+
+                self.console_box.see("end")
+
+        if self.winfo_exists():
+            self.after(100, self._flush_console_queue)
+
+    def _clear_console(self):
+        while not self._log_queue.empty():
+            try:
+                self._log_queue.get_nowait()
+            except queue.Empty:
+                break
+        self.console_box.delete("1.0", "end")
 
     # ---------------- ZEROTIER ONE (HOST Y AMIGOS) ----------------
 
@@ -958,7 +1001,6 @@ class GameServerApp(ctk.CTk):
         port = int(self.port_entry.get() or 25565)
         game = self.game_menu.get()
 
-        # Asignar la IP virtual de ZeroTier directamente al servidor
         self.ip_entry.delete(0, "end")
         self.ip_entry.insert(0, zt_ip)
 
@@ -1002,10 +1044,7 @@ class GameServerApp(ctk.CTk):
         addr = f"{ip}:{port}"
         self.clipboard_clear()
         self.clipboard_append(addr)
-        messagebox.showinfo(
-            "Dirección Copiada",
-            f"Se copió {addr} al portapapeles.",
-        )
+        messagebox.showinfo("Dirección Copiada", f"Se copió {addr} al portapapeles.")
 
     def _open_join_dialog(self):
         """Ventana emergente de un clic para que los amigos se unan a la red ZeroTier."""
@@ -1100,6 +1139,8 @@ class GameServerApp(ctk.CTk):
     # ---------------- CAMBIO ENTRE PANEL DE CONFIGURACIÓN Y PANEL EN VIVO ----------------
 
     def _switch_to_active_panel(self, game_name: str, server_name: str, port: int, server_ip: str):
+        self._build_active_server_panel()
+
         theme = GAME_THEMES.get(game_name, GAME_THEMES["Minecraft (PaperMC)"])
         self.active_status_card.configure(fg_color=theme["card_tint"], border_color=theme["border"])
         self.active_game_badge.configure(text=game_name, text_color=theme["accent"])
@@ -1149,12 +1190,11 @@ class GameServerApp(ctk.CTk):
 
         self.left_panel.grid_forget()
         self.active_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
-        UIAnimator.reveal_container(self.active_panel, bg_hex="#2B2B2B", stagger_ms=14, slide_px=40)
 
     def _switch_to_config_panel(self):
-        self.active_panel.grid_forget()
+        if self.active_panel is not None:
+            self.active_panel.grid_forget()
         self.left_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
-        UIAnimator.reveal_container(self.left_panel, bg_hex="#2B2B2B", stagger_ms=12, slide_px=35)
 
     # ---------------- COMANDOS Y DETECCIÓN DE JUGADORES EN VIVO ----------------
 
@@ -1382,6 +1422,10 @@ class GameServerApp(ctk.CTk):
     # ---------------- APLICACIÓN DE TEMA POR JUEGO ----------------
 
     def _apply_game_theme(self, selected_game: str):
+        if self._current_theme_game == selected_game:
+            return
+        self._current_theme_game = selected_game
+
         theme = GAME_THEMES.get(selected_game, GAME_THEMES["Minecraft (PaperMC)"])
         primary = theme["primary"]
         hover = theme["hover"]
@@ -1410,7 +1454,7 @@ class GameServerApp(ctk.CTk):
 
     def _animate_welcome_elements(self):
         bg = "#161920"
-        UIAnimator.slide_in_card(self.center_card, target_relx=0.5, offset_relx=0.025)
+        UIAnimator.slide_in_card(self.center_card, target_relx=0.5, offset_relx=0.015)
 
         elements = [
             (self.badge, "widget", "#1E293B", "#38BDF8"),
@@ -1419,34 +1463,25 @@ class GameServerApp(ctk.CTk):
             (self.welcome_desc, "text", "#94A3B8", None),
         ]
         for idx, (w, kind, c1, c2) in enumerate(elements):
-            delay = 50 + idx * 70
-            UIAnimator.slide_from_right(w, offset_px=50, initial_delay=delay)
+            delay = 20 + idx * 35
             if kind == "widget":
                 UIAnimator.fade_in_widget(w, bg, c1, c2, initial_delay=delay)
             else:
                 UIAnimator.fade_in_text(w, bg, c1, initial_delay=delay)
 
         for i, (card, t_lbl, d_lbl) in enumerate(self.feature_cards):
-            delay = 340 + (i * 110)
-            UIAnimator.slide_from_right(card, offset_px=50, initial_delay=delay)
+            delay = 160 + (i * 50)
             UIAnimator.fade_in_widget(card, bg, "#1E222D", initial_delay=delay)
-            UIAnimator.fade_in_text(t_lbl, bg, "#F1F5F9", initial_delay=delay + 60)
-            UIAnimator.fade_in_text(d_lbl, bg, "#94A3B8", initial_delay=delay + 100)
+            UIAnimator.fade_in_text(t_lbl, bg, "#F1F5F9", initial_delay=delay + 25)
+            UIAnimator.fade_in_text(d_lbl, bg, "#94A3B8", initial_delay=delay + 45)
 
-        UIAnimator.slide_from_right(self.start_btn, offset_px=50, initial_delay=680)
         UIAnimator.fade_in_widget(
-            self.start_btn, bg, "#1F6AA5", "#FFFFFF", initial_delay=680
+            self.start_btn, bg, "#1F6AA5", "#FFFFFF", initial_delay=320
         )
-        UIAnimator.slide_from_right(self.join_friend_btn, offset_px=50, initial_delay=740)
         UIAnimator.fade_in_widget(
-            self.join_friend_btn, bg, "#1E293B", "#38BDF8", initial_delay=740
+            self.join_friend_btn, bg, "#1E293B", "#38BDF8", initial_delay=360
         )
-        UIAnimator.fade_in_text(self.footer_lbl, bg, "#64748B", initial_delay=800)
-
-    def _animate_manager_elements(self):
-        UIAnimator.reveal_container(
-            self.manager_view, bg_hex="#242424", stagger_ms=16, slide_px=55
-        )
+        UIAnimator.fade_in_text(self.footer_lbl, bg, "#64748B", initial_delay=400)
 
     def _show_welcome(self):
         self.manager_view.pack_forget()
@@ -1456,7 +1491,6 @@ class GameServerApp(ctk.CTk):
     def _show_manager(self):
         self.welcome_view.pack_forget()
         self.manager_view.pack(fill="both", expand=True)
-        self._animate_manager_elements()
 
     # ---------------- EJECUCIÓN Y CONTROL DEL SERVIDOR ----------------
 
@@ -1566,16 +1600,6 @@ class GameServerApp(ctk.CTk):
         except Exception as e:
             self.log_to_console(f"[RED] No se pudo detectar la IP automáticamente: {e}")
 
-    def log_to_console(self, message: str):
-        def append():
-            self.console_box.insert("end", message + "\n")
-            self.console_box.see("end")
-
-        self.after(0, append)
-
-    def _clear_console(self):
-        self.console_box.delete("1.0", "end")
-
     def _browse_folder(self):
         folder = filedialog.askdirectory()
         if folder:
@@ -1663,7 +1687,6 @@ class GameServerApp(ctk.CTk):
 
         def worker():
             try:
-                # Si el usuario ingresó un Network ID de ZeroTier y aún no conectó, hacerlo ahora
                 if net_id and not self.current_zt_ip:
                     zt_ip = ZeroTierManager.join_and_get_ip(
                         network_id=net_id,

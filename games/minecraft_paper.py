@@ -97,6 +97,14 @@ class MinecraftPaperServer(BaseGameServer):
         )
         bat_path.write_text(bat_content, encoding="utf-8")
 
+        ram_gb = config.get("ram_gb", 4)
+        ram_args = config.get("ram_args") or f"-Xms{ram_gb}G -Xmx{ram_gb}G"
+        start_bat = self.server_dir / "start.bat"
+        start_bat.write_text(
+            f'@echo off\njava {ram_args} -jar server.jar --nogui\npause\n',
+            encoding="utf-8",
+        )
+
     def start_server(self) -> subprocess.Popen:
         bat_path = self.server_dir / "start.bat"
         if not bat_path.exists():

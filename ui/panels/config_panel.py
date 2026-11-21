@@ -1,4 +1,6 @@
+import ctypes
 import os
+import re
 import socket
 import threading
 import webbrowser
@@ -46,6 +48,11 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self._current_theme_game = ""
         self.current_zt_ip = ""
         self.current_invite_code = ""
+
+        self.system_ram_gb = self._detect_system_ram_gb()
+        # Deja al menos 4 GB (o 45%) libres para Windows y el cliente del juego
+        self.recommended_ram_gb = max(2, min(self.system_ram_gb - 4, int(self.system_ram_gb * 0.55)))
+        self._syncing_ram = False
 
         self._build_ui()
         self._on_game_change("Minecraft (PaperMC)")
@@ -98,7 +105,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkLabel(
             title_col,
-            text="Despliegue automático de servidores y red P2P sin abrir puertos",
+            text="Crea, configura y despliega tu propio servidor multijugador en cuestión de segundos!",
             text_color=NV_STYLE["text_secondary"],
             font=("Segoe UI", 12),
             justify="left",
@@ -188,7 +195,13 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.game_menu = ctk.CTkOptionMenu(
             self,
-            values=["Minecraft (PaperMC)", "Project Zomboid", "Valheim"],
+            values=["Minecraft (PaperMC)",
+                    "Project Zomboid",
+                    "Valheim",
+                    "Terraria",
+                    "7 Days to Die",
+                    "Left 4 Dead 2",
+                    "Don't Starve Together"],
             width=500,
             height=40,
             corner_radius=NV_STYLE["radius_control"],
@@ -283,35 +296,77 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.motd_entry.pack(pady=(4, 0), anchor="w")
         self.motd_entry.bind("<KeyRelease>", lambda _e: self._sync_server_folder_path())
 
-        # RAM Slider estilo NVIDIA
+        # RAM Slider + Comando en vivo sincronizado
         ram_header = ctk.CTkFrame(self, fg_color="transparent")
         ram_header.pack(fill="x", padx=20)
         ctk.CTkLabel(
             ram_header,
-            text="🧠  Asignación de Memoria RAM",
-            font=("Segoe UI", 13, "bold"),
+            text=f"🧠  Memoria RAM (PC: {self.system_ram_gb} GB | Recomendado: {self.recommended_ram_gb} GB)",
+            font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(side="left")
+
         self.ram_value_lbl = ctk.CTkLabel(
             ram_header,
-            text="4 GB",
-            font=("Consolas", 13, "bold"),
+            text=f"{self.recommended_ram_gb} GB (Recomendado)",
+            font=("Consolas", 12, "bold"),
             text_color="#76B900",
         )
         self.ram_value_lbl.pack(side="right", padx=(0, 20))
 
+        max_slider_gb = max(4, self.system_ram_gb - 2)
         self.ram_slider = ctk.CTkSlider(
             self,
             from_=2,
-            to=16,
-            number_of_steps=14,
+            to=max_slider_gb,
+            number_of_steps=max(1, max_slider_gb - 2),
             width=500,
             height=16,
-            command=self._update_ram_label,
+            command=self._on_ram_slider_change,
         )
-        self.ram_slider.set(4)
-        self.ram_slider.pack(padx=20, pady=(6, 4), anchor="w")
+        self.ram_slider.set(self.recommended_ram_gb)
+        self.ram_slider.pack(padx=20, pady=(6, 6), anchor="w")
         self._disable_slider_scroll(self.ram_slider)
+
+        # Campo editable de comando JVM/RAM sincronizado en tiempo real
+        ram_cmd_row = ctk.CTkFrame(self, fg_color="transparent")
+        ram_cmd_row.pack(fill="x", padx=20, pady=(0, 4))
+
+        ctk.CTkLabel(
+            ram_cmd_row,
+            text="Argumentos RAM:",
+            font=("Segoe UI", 11),
+            text_color=NV_STYLE["text_secondary"],
+        ).pack(side="left", padx=(0, 8))
+
+        self.ram_args_entry = ctk.CTkEntry(
+            ram_cmd_row,
+            width=265,
+            height=28,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+            font=("Consolas", 12),
+        )
+        self.ram_args_entry.insert(
+            0, f"-Xms{self.recommended_ram_gb}G -Xmx{self.recommended_ram_gb}G"
+        )
+        self.ram_args_entry.pack(side="left", padx=(0, 6))
+        self.ram_args_entry.bind("<KeyRelease>", self._on_ram_args_typed)
+
+        ctk.CTkButton(
+            ram_cmd_row,
+            text="Usar Recomendado",
+            width=120,
+            height=28,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            font=("Segoe UI", 11),
+            command=self._reset_recommended_ram,
+        ).pack(side="left")
 
         self._add_divider()
 
@@ -333,86 +388,116 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         )
         self.net_frame.pack(fill="x", padx=20, pady=(0, 4))
 
+        # --- FILA SUPERIOR: IP + BOTÓN IP LOCAL | PUERTO | MÁX. JUGADORES ---
+        top_net_row = ctk.CTkFrame(self.net_frame, fg_color="transparent")
+        top_net_row.pack(fill="x", padx=14, pady=(12, 10))
+        top_net_row.grid_columnconfigure(0, weight=3)
+        top_net_row.grid_columnconfigure(1, weight=1)
+        top_net_row.grid_columnconfigure(2, weight=1)
+
+        # Columna 1: IP del servidor + botón IP Local integrados
+        ip_col = ctk.CTkFrame(top_net_row, fg_color="transparent")
+        ip_col.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+
         ctk.CTkLabel(
-            self.net_frame,
-            text="📡  IP del servidor (automática con ZeroTier)",
+            ip_col,
+            text="📡  IP del servidor",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
-        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=14, pady=(10, 2))
+        ).pack(anchor="w", pady=(0, 4))
+
+        ip_input_row = ctk.CTkFrame(ip_col, fg_color="transparent")
+        ip_input_row.pack(fill="x")
 
         self.ip_entry = ctk.CTkEntry(
-            self.net_frame,
-            width=215,
-            height=32,
+            ip_input_row,
+            height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             border_color=NV_STYLE["border_subtle"],
         )
         self.ip_entry.insert(0, "0.0.0.0")
-        self.ip_entry.grid(row=1, column=0, sticky="w", padx=(14, 5), pady=(0, 8))
+        self.ip_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
         ctk.CTkButton(
-            self.net_frame,
+            ip_input_row,
             text="🔍 IP Local",
-            width=95,
-            height=32,
+            width=86,
+            height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             hover_color=NV_STYLE["bg_control_hover"],
             border_width=1,
             border_color=NV_STYLE["border_subtle"],
             text_color=NV_STYLE["text_primary"],
+            font=("Segoe UI", 11, "bold"),
             command=self._detect_local_ip,
-        ).grid(row=1, column=1, sticky="w", padx=5, pady=(0, 8))
+        ).pack(side="left")
+
+        # Columna 2: Puerto
+        port_col = ctk.CTkFrame(top_net_row, fg_color="transparent")
+        port_col.grid(row=0, column=1, sticky="ew", padx=(0, 10))
 
         ctk.CTkLabel(
-            self.net_frame,
+            port_col,
             text="🔌  Puerto",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
-        ).grid(row=0, column=2, sticky="w", padx=8, pady=(10, 2))
+        ).pack(anchor="w", pady=(0, 4))
+
         self.port_entry = ctk.CTkEntry(
-            self.net_frame,
-            width=110,
-            height=32,
+            port_col,
+            width=95,
+            height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             border_color=NV_STYLE["border_subtle"],
         )
         self.port_entry.insert(0, "25565")
-        self.port_entry.grid(row=1, column=2, sticky="w", padx=8, pady=(0, 8))
+        self.port_entry.pack(fill="x")
+
+        # Columna 3: Máx. Jugadores
+        players_col = ctk.CTkFrame(top_net_row, fg_color="transparent")
+        players_col.grid(row=0, column=2, sticky="ew")
 
         ctk.CTkLabel(
-            self.net_frame,
-            text="👥  Máx. Jugadores",
+            players_col,
+            text="👥  Jugadores",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
-        ).grid(row=2, column=0, sticky="w", padx=14)
+        ).pack(anchor="w", pady=(0, 4))
+
         self.players_entry = ctk.CTkEntry(
-            self.net_frame,
-            width=100,
-            height=32,
+            players_col,
+            width=85,
+            height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             border_color=NV_STYLE["border_subtle"],
         )
         self.players_entry.insert(0, "10")
-        self.players_entry.grid(row=3, column=0, sticky="w", padx=14, pady=(2, 8))
+        self.players_entry.pack(fill="x")
 
+        # --- SEPARADOR INTERNO SUTIL ---
+        ctk.CTkFrame(self.net_frame, height=1, fg_color="#262626", corner_radius=0).pack(
+            fill="x", padx=14, pady=(2, 10)
+        )
+
+        # --- SECCIÓN INFERIOR: ZEROTIER ONE P2P ---
         zt_header = ctk.CTkFrame(self.net_frame, fg_color="transparent")
-        zt_header.grid(row=4, column=0, columnspan=3, sticky="ew", padx=14, pady=(4, 4))
+        zt_header.pack(fill="x", padx=14, pady=(0, 6))
 
         ctk.CTkLabel(
             zt_header,
-            text="🔗  Red Virtual P2P",
+            text="🔗  Red Virtual P2P (ZeroTier)",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(side="left")
 
         ctk.CTkButton(
             zt_header,
-            text="➕ Crear Red Gratis en ZeroTier ↗",
-            width=215,
+            text="➕ Crear Red Gratis ↗",
+            width=165,
             height=26,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
@@ -424,33 +509,35 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             command=self._open_zerotier_portal,
         ).pack(side="right")
 
+        zt_inputs_row = ctk.CTkFrame(self.net_frame, fg_color="transparent")
+        zt_inputs_row.pack(fill="x", padx=14, pady=(0, 8))
+        zt_inputs_row.grid_columnconfigure((0, 1), weight=1)
+
         self.zt_net_entry = ctk.CTkEntry(
-            self.net_frame,
-            width=215,
-            height=32,
+            zt_inputs_row,
+            height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             border_color=NV_STYLE["border_subtle"],
             placeholder_text="Network ID (16 caracteres)",
         )
-        self.zt_net_entry.grid(row=5, column=0, sticky="w", padx=(14, 5), pady=(2, 6))
+        self.zt_net_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
 
         self.zt_token_entry = ctk.CTkEntry(
-            self.net_frame,
-            width=235,
-            height=32,
+            zt_inputs_row,
+            height=34,
             show="*",
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             border_color=NV_STYLE["border_subtle"],
             placeholder_text="API Token (Opcional)",
         )
-        self.zt_token_entry.grid(row=5, column=1, columnspan=2, sticky="w", padx=5, pady=(2, 6))
+        self.zt_token_entry.grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
         self.connect_zt_btn = ctk.CTkButton(
             self.net_frame,
-            text="⚡ Conectar ZeroTier y Asignar IP Virtual",
-            height=34,
+            text="⚡  Conectar ZeroTier y Asignar IP Virtual",
+            height=36,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
             hover_color=NV_STYLE["bg_control_hover"],
@@ -460,7 +547,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             font=("Segoe UI", 12, "bold"),
             command=self._connect_zerotier_host,
         )
-        self.connect_zt_btn.grid(row=6, column=0, columnspan=3, sticky="ew", padx=14, pady=(2, 12))
+        self.connect_zt_btn.pack(fill="x", padx=14, pady=(0, 12))
 
         self._add_divider()
 
@@ -608,7 +695,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     0,
                     lambda: self.connect_zt_btn.configure(
                         state="normal",
-                        text="⚡ Conectar ZeroTier y Asignar IP Virtual",
+                        text="⚡  Conectar ZeroTier y Asignar IP Virtual",
                     ),
                 )
 
@@ -798,8 +885,77 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         os.makedirs(path, exist_ok=True)
         os.startfile(path)
 
-    def _update_ram_label(self, value):
-        self.ram_value_lbl.configure(text=f"{int(value)} GB")
+    def _detect_system_ram_gb(self) -> int:
+        try:
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(stat)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return max(4, round(stat.ullTotalPhys / (1024 ** 3)))
+        except Exception:
+            pass
+        return 8
+
+    def _update_ram_status_badge(self, gb: int):
+        accent = GAME_THEMES.get(self.game_menu.get(), {}).get("accent", "#76B900")
+        if gb == self.recommended_ram_gb:
+            self.ram_value_lbl.configure(text=f"{gb} GB (Recomendado)", text_color=accent)
+        elif gb > self.system_ram_gb - 3:
+            self.ram_value_lbl.configure(text=f"{gb} GB (⚠️ Alto para tu PC)", text_color="#F59E0B")
+        else:
+            self.ram_value_lbl.configure(text=f"{gb} GB", text_color=accent)
+
+    def _on_ram_slider_change(self, value):
+        if self._syncing_ram:
+            return
+        self._syncing_ram = True
+        gb = int(round(value))
+        self._update_ram_status_badge(gb)
+
+        current_args = self.ram_args_entry.get().strip()
+        if re.search(r"-Xmx\d+[GMgm]", current_args):
+            new_args = re.sub(r"-Xms\d+[GMgm]", f"-Xms{gb}G", current_args)
+            new_args = re.sub(r"-Xmx\d+[GMgm]", f"-Xmx{gb}G", new_args)
+        else:
+            new_args = f"-Xms{gb}G -Xmx{gb}G"
+
+        self.ram_args_entry.delete(0, "end")
+        self.ram_args_entry.insert(0, new_args)
+        self._syncing_ram = False
+
+    def _on_ram_args_typed(self, _event=None):
+        if self._syncing_ram:
+            return
+        text = self.ram_args_entry.get()
+        match = re.search(r"-Xmx(\d+)([GMgm])", text)
+        if not match:
+            return
+
+        amount = int(match.group(1))
+        unit = match.group(2).upper()
+        gb = amount if unit == "G" else max(1, round(amount / 1024))
+
+        self._syncing_ram = True
+        clamped_gb = max(2, min(int(self.ram_slider.cget("to")), gb))
+        self.ram_slider.set(clamped_gb)
+        self._update_ram_status_badge(gb)
+        self._syncing_ram = False
+
+    def _reset_recommended_ram(self):
+        self.ram_slider.set(self.recommended_ram_gb)
+        self._on_ram_slider_change(self.recommended_ram_gb)
 
     def _on_game_change(self, selected_game: str):
         self._custom_dir_selected = False
@@ -873,10 +1029,12 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     server_ip_val = self.ip_entry.get().strip() or "0.0.0.0"
 
                 port = int(self.port_entry.get() or 25565)
+                ram_gb = int(self.ram_slider.get())
                 config = {
                     "version": selected_version,
                     "motd": server_name,
-                    "ram_gb": int(self.ram_slider.get()),
+                    "ram_gb": ram_gb,
+                    "ram_args": self.ram_args_entry.get().strip() or f"-Xms{ram_gb}G -Xmx{ram_gb}G",
                     "server_ip": server_ip_val,
                     "port": port,
                     "max_players": int(self.players_entry.get() or 10),

@@ -1,78 +1,98 @@
+import os
 import subprocess
+import urllib.request
 import zipfile
-import requests
 from pathlib import Path
-from typing import Callable, Optional
-from games.base_game import BaseGameServer
+from typing import Callable
 
-class SteamGameServer(BaseGameServer):
+STEAM_GAMES = {
+    "Project Zomboid": {
+        "app_id": "380870",
+        "exe_candidates": ["StartServer64.bat"],
+    },
+    "Valheim": {
+        "app_id": "896660",
+        "exe_candidates": ["valheim_server.exe"],
+    },
+    "Terraria": {
+        "app_id": "105600",
+        "exe_candidates": ["TerrariaServer.exe"],
+    },
+    "7 Days to Die": {
+        "app_id": "294420",
+        "exe_candidates": ["7DaysToDieServer.exe"],
+    },
+    "Left 4 Dead 2": {
+        "app_id": "222860",
+        "exe_candidates": ["srcds.exe"],
+    },
+    "Don't Starve Together": {
+        "app_id": "343050",
+        "exe_candidates": [
+            "bin64/dontstarve_dedicated_server_nullrenderer_x64.exe",
+            "bin/dontstarve_dedicated_server_nullrenderer.exe",
+        ],
+    },
+}
+
+
+class SteamGameServer:
+    """Gestor de descarga y configuración de servidores dedicados vía SteamCMD."""
+
     STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
-    STEAMCMD_DIR = Path("tools/steamcmd")
 
-    # Catálogo de juegos soportados con su AppID dedicado oficial
-    SUPPORTED_GAMES = {
-        "Project Zomboid": {
-            "app_id": "380870",
-            "branches": ["public", "unstable"],
-        },
-        "Valheim": {
-            "app_id": "896660",
-            "branches": ["public"],
-        },
-    }
-
-    def __init__(self, server_dir: str, game_name: str, log_callback: Optional[Callable[[str], None]] = None):
-        super().__init__(server_dir)
+    def __init__(
+        self,
+        server_dir: str,
+        game_name: str,
+        log_callback: Callable[[str], None] = print,
+    ):
+        self.server_dir = Path(server_dir).resolve()
         self.game_name = game_name
-        self.game_info = self.SUPPORTED_GAMES[game_name]
-        self.log = log_callback or print
+        self.log = log_callback
+        self.steamcmd_dir = Path("steamcmd").resolve()
+        self.steamcmd_exe = self.steamcmd_dir / "steamcmd.exe"
 
     def get_available_versions(self) -> list[str]:
-        # En Steam los servidores se descargan por rama (public, unstable, etc.)
-        return self.game_info["branches"]
+        return ["public (Última Estable)", "beta"]
 
-    def _ensure_steamcmd(self) -> Path:
-        exe_path = self.STEAMCMD_DIR / "steamcmd.exe"
-        if exe_path.exists():
-            return exe_path
+    def _ensure_steamcmd(self):
+        if self.steamcmd_exe.exists():
+            return
 
-        self.STEAMCMD_DIR.mkdir(parents=True, exist_ok=True)
-        zip_path = self.STEAMCMD_DIR / "steamcmd.zip"
+        self.steamcmd_dir.mkdir(parents=True, exist_ok=True)
+        zip_path = self.steamcmd_dir / "steamcmd.zip"
+        self.log("[STEAMCMD] Descargando SteamCMD oficial de Valve...")
+        urllib.request.urlretrieve(self.STEAMCMD_URL, zip_path)
 
-        self.log("Descargando SteamCMD oficial desde Valve...")
-        with requests.get(self.STEAMCMD_URL, stream=True, timeout=30) as r:
-            r.raise_for_status()
-            with open(zip_path, "wb") as f:
-                for chunk in r.iter_content(chunk_size=8192):
-                    f.write(chunk)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(self.steamcmd_dir)
+        zip_path.unlink(missing_ok=True)
+        self.log("[STEAMCMD] SteamCMD listo.")
 
-        self.log("Extrayendo SteamCMD...")
-        with zipfile.ZipFile(zip_path, "r") as zip_ref:
-            zip_ref.extractall(self.STEAMCMD_DIR)
+    def download_server(self, version: str = "public (Última Estable)"):
+        game_info = STEAM_GAMES.get(self.game_name)
+        if not game_info:
+            raise ValueError(f"Juego no soportado en SteamCMD: {self.game_name}")
 
-        zip_path.unlink(missing_ok=True)  # Borramos el .zip tras extraer
-        self.log("SteamCMD instalado correctamente.")
-        return exe_path
+        self._ensure_steamcmd()
+        self.server_dir.mkdir(parents=True, exist_ok=True)
 
-    def download_server(self, version: str = "public") -> Path:
-        steamcmd_exe = self._ensure_steamcmd()
-        install_dir = str(self.server_dir.resolve())
-        app_id = self.game_info["app_id"]
-
+        app_id = game_info["app_id"]
         cmd = [
-            str(steamcmd_exe.resolve()),
-            "+force_install_dir", install_dir,
-            "+login", "anonymous",
-            "+app_update", app_id,
+            str(self.steamcmd_exe),
+            "+force_install_dir",
+            str(self.server_dir),
+            "+login",
+            "anonymous",
+            "+app_update",
+            app_id,
         ]
-        if version != "public":
-            cmd.extend(["-beta", version])
+        if "beta" in version.lower():
+            cmd.extend(["-beta", "beta"])
         cmd.extend(["validate", "+quit"])
 
-        self.log(f"Iniciando descarga de {self.game_name} (AppID: {app_id})...")
-        self.log("Nota: La primera descarga puede tardar varios minutos según el tamaño del juego.\n")
-
-        # Ejecutamos SteamCMD y leemos su salida línea por línea en vivo
+        self.log(f"[STEAMCMD] Descargando/actualizando {self.game_name} (AppID {app_id})...")
         process = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
@@ -80,71 +100,163 @@ class SteamGameServer(BaseGameServer):
             text=True,
             encoding="utf-8",
             errors="replace",
-            creationflags=subprocess.CREATE_NO_WINDOW
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
 
-        for line in process.stdout:
-            clean_line = line.strip()
-            if clean_line:
-                self.log(clean_line)
+        if process.stdout:
+            for line in process.stdout:
+                clean = line.strip()
+                if clean:
+                    self.log(f"  {clean}")
 
-        process.wait()
-        if process.returncode not in (0, 7):  # SteamCMD a veces retorna 7 al actualizarse a sí mismo
-            raise RuntimeError(f"SteamCMD finalizó con código de error {process.returncode}")
+        exit_code = process.wait()
+        if exit_code not in (0, 7):
+            raise RuntimeError(f"SteamCMD finalizó con código de error {exit_code}.")
 
-        self.log(f"\nDescarga de {self.game_name} completada en: {install_dir}")
-        return self.server_dir
+        self.log(f"[STEAMCMD] Archivos de {self.game_name} verificados en {self.server_dir}")
 
-    def apply_config(self, config: dict) -> None:
-        server_name = config.get("motd", "Mi Servidor")
+    def apply_config(self, config: dict):
+        self.server_dir.mkdir(parents=True, exist_ok=True)
+
+        motd = config.get("motd", "Servidor KiraNet")
+        port = int(config.get("port", 2456))
+        max_players = int(config.get("max_players", 10))
         password = config.get("password", "")
-        max_players = config.get("max_players", 8)
-        ram_gb = config.get("ram_gb", 4)
-        port = config.get("port", 2456 if self.game_name == "Valheim" else 16261)
+        server_ip = config.get("server_ip", "0.0.0.0")
+        start_bat = self.server_dir / "start.bat"
 
         if self.game_name == "Project Zomboid":
-            # Creamos un script de arranque limpio para Zomboid
-            bat_path = self.server_dir / "StartServer_Custom.bat"
-            bat_content = (
-                f"@echo off\n"
-                f"title Servidor Project Zomboid - {server_name}\n"
-                f"StartServer64.bat -servername \"{server_name}\" -adminpassword \"{password or 'admin123'}\"\n"
-                f"pause\n"
+            ini_dir = Path.home() / "Zomboid" / "Server"
+            ini_dir.mkdir(parents=True, exist_ok=True)
+            ini_file = ini_dir / "kiranet.ini"
+            ini_file.write_text(
+                f"PublicName={motd}\n"
+                f"PublicDescription=Servidor alojado con KiraNet\n"
+                f"DefaultPort={port}\n"
+                f"UDPPort={port + 1}\n"
+                f"MaxPlayers={max_players}\n"
+                f"Password={password}\n"
+                f"PauseEmpty=true\n"
+                f"Open=true\n",
+                encoding="utf-8",
             )
-            bat_path.write_text(bat_content, encoding="utf-8")
-            self.log(f"Script creado: {bat_path.name} (Admin pass: {password or 'admin123'})")
+            start_bat.write_text(
+                '@echo off\ncall StartServer64.bat -servername kiranet\npause\n',
+                encoding="utf-8",
+            )
 
         elif self.game_name == "Valheim":
-            bat_path = self.server_dir / "start_valheim_custom.bat"
-            pass_arg = f'-password "{password}"' if len(password) >= 5 else '-password "secret123"'
-            bat_content = (
-                f"@echo off\n"
-                f"set SteamAppId=892970\n"
-                f"title Servidor Valheim - {server_name}\n"
-                f"valheim_server.exe -nographics -batchmode -name \"{server_name}\" -port {port} -world \"Dedicated\" {pass_arg} -public 1\n"
-                f"pause\n"
-            )
-            bat_path.write_text(bat_content, encoding="utf-8")
-            self.log(f"Script creado: {bat_path.name} (Contraseña mínima 5 caracteres aplicada)")
-
-    def start_server(self) -> subprocess.Popen:
-        script_name = (
-                "StartServer_Custom.bat"
-                if self.game_name == "Project Zomboid"
-                else "start_valheim_custom.bat"
-            )
-        bat_path = self.server_dir / script_name
-        if not bat_path.exists():
-                raise FileNotFoundError(f"No se encontró {bat_path}. Configura el servidor primero.")
-
-        return subprocess.Popen(
-                ["cmd.exe", "/c", script_name],
-                cwd=str(self.server_dir.resolve()),
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
+            safe_pass = password if len(password) >= 5 else "kiranet123"
+            if len(password) < 5:
+                self.log("[AVISO VALHEIM] La contraseña debe tener mín. 5 caracteres. Se usó 'kiranet123'.")
+            start_bat.write_text(
+                "@echo off\n"
+                "set SteamAppId=892970\n"
+                f'valheim_server.exe -nographics -batchmode -name "{motd}" -port {port} -world "KiraNetWorld" -password "{safe_pass}" -public 0\n'
+                "pause\n",
                 encoding="utf-8",
-                errors="replace",
-                creationflags=subprocess.CREATE_NO_WINDOW,
             )
+
+        elif self.game_name == "Terraria":
+            world_path = (self.server_dir / "worlds" / "KiraNetWorld.wld").resolve()
+            world_path.parent.mkdir(parents=True, exist_ok=True)
+            cfg_file = self.server_dir / "serverconfig.txt"
+            cfg_file.write_text(
+                f"world={world_path}\n"
+                f"autocreate=2\n"
+                f"worldname={motd}\n"
+                f"difficulty=0\n"
+                f"maxplayers={max_players}\n"
+                f"port={port}\n"
+                f"password={password}\n"
+                f"motd={motd}\n"
+                f"upnp=0\n",
+                encoding="utf-8",
+            )
+            start_bat.write_text(
+                "@echo off\nTerrariaServer.exe -config serverconfig.txt\npause\n",
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "7 Days to Die":
+            cfg_file = self.server_dir / "kiranet_serverconfig.xml"
+            cfg_file.write_text(
+                '<?xml version="1.0"?>\n<ServerSettings>\n'
+                f'  <property name="ServerName" value="{motd}"/>\n'
+                f'  <property name="ServerDescription" value="Servidor alojado con KiraNet"/>\n'
+                f'  <property name="ServerPort" value="{port}"/>\n'
+                f'  <property name="ServerMaxPlayerCount" value="{max_players}"/>\n'
+                f'  <property name="ServerPassword" value="{password}"/>\n'
+                '  <property name="GameWorld" value="Navezgane"/>\n'
+                '  <property name="GameName" value="KiraNetSave"/>\n'
+                "</ServerSettings>\n",
+                encoding="utf-8",
+            )
+            start_bat.write_text(
+                "@echo off\n7DaysToDieServer.exe -logfile output_log.txt -quit -batchmode -nographics -configfile=kiranet_serverconfig.xml -dedicated\npause\n",
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "Left 4 Dead 2":
+            cfg_dir = self.server_dir / "left4dead2" / "cfg"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "server.cfg").write_text(
+                f'hostname "{motd}"\n'
+                f'sv_password "{password}"\n'
+                f"sv_lan 0\n"
+                f"sv_allow_lobby_connect_only 0\n",
+                encoding="utf-8",
+            )
+            ip_flag = f"-ip {server_ip} " if server_ip and server_ip != "0.0.0.0" else ""
+            start_bat.write_text(
+                f"@echo off\nsrcds.exe -console -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\npause\n",
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "Don't Starve Together":
+            cluster_dir = self.server_dir / "KiraNetCluster" / "Master"
+            cluster_dir.mkdir(parents=True, exist_ok=True)
+            (self.server_dir / "KiraNetCluster" / "cluster.ini").write_text(
+                "[GAMEPLAY]\n"
+                "game_mode = survival\n"
+                f"max_players = {max_players}\n"
+                "pvp = false\n"
+                "pause_when_empty = true\n\n"
+                "[NETWORK]\n"
+                f"cluster_name = {motd}\n"
+                "cluster_description = Servidor KiraNet\n"
+                f"cluster_password = {password}\n"
+                "cluster_intention = cooperative\n\n"
+                "[SHARD]\n"
+                "shard_enabled = false\n",
+                encoding="utf-8",
+            )
+            (cluster_dir / "server.ini").write_text(
+                f"[NETWORK]\nserver_port = {port}\n[SHARD]\nis_master = true\n",
+                encoding="utf-8",
+            )
+            token_path = self.server_dir / "KiraNetCluster" / "cluster_token.txt"
+            if not token_path.exists():
+                token_path.write_text("PEGA_AQUI_TU_CLUSTER_TOKEN_DE_KLEI", encoding="utf-8")
+
+            start_bat.write_text(
+                '@echo off\ncd /d "%~dp0bin64"\ndontstarve_dedicated_server_nullrenderer_x64.exe -persistent_storage_root "%~dp0" -conf_dir . -cluster KiraNetCluster -shard Master\npause\n',
+                encoding="utf-8",
+            )
+
+        self.log(f"[CONFIG] Configuración y start.bat generados para {self.game_name}.")
+
+    def get_launch_command(self) -> list[str]:
+        start_bat = self.server_dir / "start.bat"
+        if start_bat.exists():
+            return ["cmd.exe", "/c", str(start_bat)]
+
+        game_info = STEAM_GAMES.get(self.game_name, {})
+        for rel_exe in game_info.get("exe_candidates", []):
+            candidate = self.server_dir / rel_exe
+            if candidate.exists():
+                return [str(candidate)]
+
+        raise FileNotFoundError(
+            f"No se encontró el ejecutable del servidor para {self.game_name} en {self.server_dir}"
+        )

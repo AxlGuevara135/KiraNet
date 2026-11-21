@@ -1,0 +1,7 @@
+{
+    "game": "Minecraft (PaperMC)",
+    "name": "Servidor KiraNet",
+    "version": "1.7.10",
+    "port": 25565,
+    "ram_gb": 4
+}

@@ -5,6 +5,7 @@ import socket
 import subprocess
 import threading
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
 import customtkinter as ctk
@@ -12,6 +13,7 @@ import customtkinter as ctk
 from games.minecraft_paper import MinecraftPaperServer
 from games.steam_server import SteamGameServer
 from utils.animations import UIAnimator
+from utils.zerotier_manager import ZeroTierManager
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -61,6 +63,8 @@ class GameServerApp(ctk.CTk):
         self.connected_players: set[str] = set()
         self.saved_servers_map: dict[str, dict] = {}
         self._custom_dir_selected = False
+        self.current_invite_code: str = ""
+        self.current_zt_ip: str = ""
 
         self.main_container = ctk.CTkFrame(self, fg_color="#161920")
         self.main_container.pack(fill="both", expand=True)
@@ -86,14 +90,14 @@ class GameServerApp(ctk.CTk):
 
         self.badge = ctk.CTkLabel(
             self.center_card,
-            text="  GAME SERVER DEPLOYER & NETWORK MANAGER  ",
+            text="  GAME SERVER DEPLOYER & P2P NETWORK MANAGER  ",
             font=("Segoe UI", 12, "bold"),
             fg_color="#161920",
             text_color="#161920",
             corner_radius=8,
             height=28,
         )
-        self.badge.pack(pady=(85, 18))
+        self.badge.pack(pady=(75, 18))
 
         self.welcome_title = ctk.CTkLabel(
             self.center_card,
@@ -119,10 +123,10 @@ class GameServerApp(ctk.CTk):
             text_color="#161920",
             justify="center",
         )
-        self.welcome_desc.pack(pady=(0, 45))
+        self.welcome_desc.pack(pady=(0, 40))
 
         cards_frame = ctk.CTkFrame(self.center_card, fg_color="transparent")
-        cards_frame.pack(padx=140, pady=(0, 48), fill="x")
+        cards_frame.pack(padx=140, pady=(0, 42), fill="x")
         cards_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
         features = [
@@ -135,8 +139,8 @@ class GameServerApp(ctk.CTk):
                 "Ajusta memoria RAM, dificultad, contraseñas y límite de jugadores desde una interfaz clara sin tocar código.",
             ),
             (
-                "3. Listo para Redes Virtuales",
-                "Configura puertos e IP de enlace (0.0.0.0) compatible con LAN, ZeroTier, Radmin VPN o túneles como Playit.gg.",
+                "3. Red P2P Directa (ZeroTier)",
+                "Conecta a tus amigos directo a tu PC con un solo clic mediante ZeroTier One sin abrir puertos ni depender de servidores externos.",
             ),
         ]
 
@@ -169,15 +173,29 @@ class GameServerApp(ctk.CTk):
         self.start_btn = ctk.CTkButton(
             self.center_card,
             text="Comenzar a Crear Servidor  →",
-            width=340,
-            height=58,
+            width=370,
+            height=56,
             corner_radius=12,
             fg_color="#161920",
             text_color="#161920",
             font=("Segoe UI", 18, "bold"),
             command=self._show_manager,
         )
-        self.start_btn.pack(pady=(5, 15))
+        self.start_btn.pack(pady=(5, 12))
+
+        self.join_friend_btn = ctk.CTkButton(
+            self.center_card,
+            text="Unirse a Servidor de un Amigo (Código KiraNet)",
+            width=370,
+            height=44,
+            corner_radius=12,
+            fg_color="#161920",
+            hover_color="#334155",
+            text_color="#161920",
+            font=("Segoe UI", 14, "bold"),
+            command=self._open_join_dialog,
+        )
+        self.join_friend_btn.pack(pady=(0, 12))
 
         self.footer_lbl = ctk.CTkLabel(
             self.center_card,
@@ -399,7 +417,7 @@ class GameServerApp(ctk.CTk):
         self.ram_slider.pack(padx=20, pady=(6, 14), anchor="w")
         self._disable_slider_scroll(self.ram_slider)
 
-        # 6. SECCIÓN DE RED Y CONECTIVIDAD
+        # 6. SECCIÓN DE RED Y CONECTIVIDAD (ZEROTIER ONE)
         self.net_frame = ctk.CTkFrame(
             self.left_panel,
             fg_color="#142218",
@@ -421,7 +439,7 @@ class GameServerApp(ctk.CTk):
 
         ctk.CTkLabel(
             self.net_frame,
-            text="IP de enlace (0.0.0.0 = Todas / ZeroTier):",
+            text="IP del servidor (se rellena sola al conectar ZeroTier):",
             font=("Segoe UI", 12, "bold"),
             text_color="#DCE4EE",
         ).grid(row=1, column=0, columnspan=2, sticky="w", padx=15)
@@ -458,16 +476,63 @@ class GameServerApp(ctk.CTk):
         ).grid(row=3, column=0, sticky="w", padx=15)
         self.players_entry = ctk.CTkEntry(self.net_frame, width=100, height=32)
         self.players_entry.insert(0, "10")
-        self.players_entry.grid(row=4, column=0, sticky="w", padx=15, pady=(2, 10))
+        self.players_entry.grid(row=4, column=0, sticky="w", padx=15, pady=(2, 8))
 
-        tip_label = ctk.CTkLabel(
+        # Bloque ZeroTier One P2P
+        zt_header = ctk.CTkFrame(self.net_frame, fg_color="transparent")
+        zt_header.grid(row=5, column=0, columnspan=3, sticky="ew", padx=15, pady=(6, 4))
+
+        ctk.CTkLabel(
+            zt_header,
+            text="Red Virtual P2P (ZeroTier One):",
+            font=("Segoe UI", 12, "bold"),
+            text_color="#38BDF8",
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            zt_header,
+            text="🌐 Crear Cuenta / Red en ZeroTier",
+            width=215,
+            height=26,
+            fg_color="#1E293B",
+            hover_color="#334155",
+            text_color="#38BDF8",
+            font=("Segoe UI", 11, "bold"),
+            command=self._open_zerotier_portal,
+        ).pack(side="right")
+
+        self.zt_net_entry = ctk.CTkEntry(
             self.net_frame,
-            text="Tip: Si no tienes IP pública (CGNAT), usa ZeroTier, Radmin VPN o Playit.gg.\nDeja 0.0.0.0 para que el servidor acepte conexiones de tu red virtual.",
-            font=("Segoe UI", 11),
-            text_color="#A0AAB2",
-            justify="left",
+            width=220,
+            height=32,
+            placeholder_text="Network ID (16 caracteres)",
         )
-        tip_label.grid(row=5, column=0, columnspan=3, sticky="w", padx=15, pady=(0, 12))
+        self.zt_net_entry.grid(row=6, column=0, sticky="w", padx=(15, 5), pady=(2, 6))
+
+        self.zt_token_entry = ctk.CTkEntry(
+            self.net_frame,
+            width=230,
+            height=32,
+            show="*",
+            placeholder_text="API Token (Opcional: auto-acepta amigos)",
+        )
+        self.zt_token_entry.grid(
+            row=6, column=1, columnspan=2, sticky="w", padx=5, pady=(2, 6)
+        )
+
+        self.connect_zt_btn = ctk.CTkButton(
+            self.net_frame,
+            text="⚡ Instalar / Conectar ZeroTier y Asignar IP al Servidor",
+            height=34,
+            fg_color="#0284C7",
+            hover_color="#0369A1",
+            text_color="#FFFFFF",
+            font=("Segoe UI", 12, "bold"),
+            command=self._connect_zerotier_host,
+        )
+        self.connect_zt_btn.grid(
+            row=7, column=0, columnspan=3, sticky="ew", padx=15, pady=(2, 12)
+        )
 
         # 7. Contenedor dinámico según el juego elegido
         self.dynamic_frame = ctk.CTkFrame(
@@ -609,13 +674,11 @@ class GameServerApp(ctk.CTk):
         self._refresh_saved_servers()
 
     def _build_active_server_panel(self):
-        """Construye el panel de administración en vivo que reemplaza la configuración al iniciar."""
+        """Panel de administración en vivo que reemplaza la configuración mientras el servidor corre."""
         self.active_panel = ctk.CTkScrollableFrame(
             self.manager_view, corner_radius=12, fg_color="#2B2B2B"
         )
-        # No se hace .grid() aquí; se mostrará dinámicamente al iniciar el servidor
 
-        # Cabecera de estado EN VIVO
         status_card = ctk.CTkFrame(
             self.active_panel,
             fg_color="#142218",
@@ -655,14 +718,25 @@ class GameServerApp(ctk.CTk):
 
         self.active_conn_lbl = ctk.CTkLabel(
             status_card,
-            text="Puerto: 25565 • IP de enlace: 0.0.0.0",
+            text="Conexión: Puerto 25565 (0.0.0.0)",
             font=("Consolas", 13),
             text_color="#CBD5E1",
             anchor="w",
         )
-        self.active_conn_lbl.pack(fill="x", padx=16, pady=(0, 14))
+        self.active_conn_lbl.pack(fill="x", padx=16, pady=(0, 8))
 
-        # Sección: Jugadores Conectados
+        self.copy_invite_live_btn = ctk.CTkButton(
+            status_card,
+            text="📋 Copiar Invitación / IP para Amigos",
+            height=34,
+            fg_color="#0284C7",
+            hover_color="#0369A1",
+            font=("Segoe UI", 13, "bold"),
+            command=self._copy_live_invite,
+        )
+        self.copy_invite_live_btn.pack(fill="x", padx=16, pady=(0, 14))
+
+        # Jugadores Conectados
         players_card = ctk.CTkFrame(
             self.active_panel,
             fg_color="#1A1D24",
@@ -695,7 +769,7 @@ class GameServerApp(ctk.CTk):
 
         self.players_list_box = ctk.CTkTextbox(
             players_card,
-            height=90,
+            height=85,
             font=("Segoe UI", 13),
             fg_color="#111318",
             text_color="#E2E8F0",
@@ -705,7 +779,7 @@ class GameServerApp(ctk.CTk):
         self.players_list_box.insert("1.0", "Ningún jugador conectado aún...")
         self.players_list_box.configure(state="disabled")
 
-        # Sección: Acciones Rápidas de Administrador
+        # Acciones Rápidas de Administrador
         admin_card = ctk.CTkFrame(
             self.active_panel,
             fg_color="#1A1D24",
@@ -726,7 +800,6 @@ class GameServerApp(ctk.CTk):
         self.quick_actions_frame.pack(fill="x", padx=15, pady=(0, 10))
         self.quick_actions_frame.grid_columnconfigure((0, 1), weight=1)
 
-        # Barra para otorgar OP / Admin a un jugador
         op_row = ctk.CTkFrame(admin_card, fg_color="transparent")
         op_row.pack(fill="x", padx=15, pady=(4, 14))
 
@@ -748,7 +821,7 @@ class GameServerApp(ctk.CTk):
         )
         self.grant_op_btn.pack(side="left")
 
-        # Sección: Chat en Vivo y Consola de Comandos
+        # Chat Global y Consola de Comandos
         cmd_card = ctk.CTkFrame(
             self.active_panel,
             fg_color="#1A1D24",
@@ -765,7 +838,6 @@ class GameServerApp(ctk.CTk):
             text_color="#F8FAFC",
         ).pack(anchor="w", padx=15, pady=(10, 6))
 
-        # Enviar mensaje de chat directo al servidor
         chat_row = ctk.CTkFrame(cmd_card, fg_color="transparent")
         chat_row.pack(fill="x", padx=15, pady=(0, 8))
 
@@ -788,7 +860,6 @@ class GameServerApp(ctk.CTk):
             command=self._send_chat_message,
         ).pack(side="left")
 
-        # Enviar comando crudo al servidor
         raw_cmd_row = ctk.CTkFrame(cmd_card, fg_color="transparent")
         raw_cmd_row.pack(fill="x", padx=15, pady=(0, 14))
 
@@ -812,7 +883,6 @@ class GameServerApp(ctk.CTk):
             command=self._send_raw_command_from_entry,
         ).pack(side="left")
 
-        # Botones inferiores: Abrir carpeta o Apagar y volver a configuración
         ctk.CTkButton(
             self.active_panel,
             text="Abrir Carpeta del Servidor",
@@ -835,18 +905,210 @@ class GameServerApp(ctk.CTk):
             command=self._stop_active_server,
         ).pack(fill="x", padx=20, pady=(0, 20))
 
+    # ---------------- ZEROTIER ONE (HOST Y AMIGOS) ----------------
+
+    def _open_zerotier_portal(self):
+        webbrowser.open("https://my.zerotier.com")
+        messagebox.showinfo(
+            "Crear Red Virtual en ZeroTier (Gratis)",
+            "Se abrió ZeroTier Central en tu navegador:\n\n"
+            "1. Inicia sesión (puedes usar tu cuenta de Google en un clic).\n"
+            "2. Presiona el botón azul 'Create A Network'.\n"
+            "3. Entra a la red creada y copia el 'Network ID' (16 caracteres).\n"
+            "4. (Opcional) En 'Account → API Access Tokens' crea un token para que KiraNet acepte a tus amigos automáticamente.\n\n"
+            "Pega esos datos en KiraNet y presiona 'Instalar / Conectar ZeroTier'.",
+        )
+
+    def _connect_zerotier_host(self):
+        net_id = self.zt_net_entry.get().strip()
+        api_token = self.zt_token_entry.get().strip()
+        if not net_id:
+            messagebox.showwarning(
+                "Falta Network ID",
+                "Pega el Network ID de 16 caracteres de ZeroTier (o presiona 'Crear Cuenta / Red' arriba).",
+            )
+            return
+
+        self.connect_zt_btn.configure(state="disabled", text="Conectando ZeroTier...")
+
+        def worker():
+            try:
+                zt_ip = ZeroTierManager.join_and_get_ip(
+                    network_id=net_id,
+                    api_token=api_token,
+                    member_name="KiraNet-Host",
+                    log_callback=self.log_to_console,
+                )
+                self.after(0, lambda: self._on_zerotier_ready(zt_ip, net_id, api_token))
+            except Exception as e:
+                self.log_to_console(f"[ERROR ZEROTIER] {e}")
+                self.after(0, lambda: messagebox.showerror("Error ZeroTier", str(e)))
+            finally:
+                self.after(
+                    0,
+                    lambda: self.connect_zt_btn.configure(
+                        state="normal",
+                        text="⚡ Instalar / Conectar ZeroTier y Asignar IP al Servidor",
+                    ),
+                )
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_zerotier_ready(self, zt_ip: str, net_id: str, api_token: str):
+        port = int(self.port_entry.get() or 25565)
+        game = self.game_menu.get()
+
+        # Asignar la IP virtual de ZeroTier directamente al servidor
+        self.ip_entry.delete(0, "end")
+        self.ip_entry.insert(0, zt_ip)
+
+        invite = ZeroTierManager.build_invite_code(
+            host_ip=zt_ip,
+            port=port,
+            game=game,
+            network_id=net_id,
+            api_token=api_token,
+        )
+        self.current_zt_ip = zt_ip
+        self.current_invite_code = invite
+
+        self.clipboard_clear()
+        self.clipboard_append(invite)
+        self.log_to_console(
+            f"\n[ZEROTIER LISTO] Servidor configurado con IP virtual: {zt_ip}:{port}\n"
+            f"Código de invitación copiado al portapapeles:\n{invite}\n"
+        )
+        messagebox.showinfo(
+            "ZeroTier Conectado",
+            f"Tu IP virtual es: {zt_ip}:{port}\n"
+            "Ya se asignó automáticamente al servidor.\n\n"
+            "El Código de Invitación (KIRANET-ZT-...) ya se copió a tu portapapeles. Envíalo a tus amigos.",
+        )
+
+    def _copy_live_invite(self):
+        port = self.active_server_info.get("port", 25565)
+        if self.current_invite_code:
+            self.clipboard_clear()
+            self.clipboard_append(self.current_invite_code)
+            messagebox.showinfo(
+                "Código de Invitación Copiado",
+                f"Se copió el código KIRANET-ZT-... al portapapeles.\n\n"
+                f"IP directa del servidor: {self.current_zt_ip}:{port}\n"
+                "Envía el código a tus amigos para que lo peguen en KiraNet → Unirse a Servidor.",
+            )
+            return
+
+        ip = self.active_server_info.get("ip", "127.0.0.1")
+        addr = f"{ip}:{port}"
+        self.clipboard_clear()
+        self.clipboard_append(addr)
+        messagebox.showinfo(
+            "Dirección Copiada",
+            f"Se copió {addr} al portapapeles.",
+        )
+
+    def _open_join_dialog(self):
+        """Ventana emergente de un clic para que los amigos se unan a la red ZeroTier."""
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Unirse a Partida - KiraNet")
+        dialog.geometry("530x255")
+        dialog.resizable(False, False)
+        dialog.grab_set()
+
+        ctk.CTkLabel(
+            dialog,
+            text="Pega el Código de Invitación de tu amigo:",
+            font=("Segoe UI", 16, "bold"),
+        ).pack(pady=(22, 8), padx=24, anchor="w")
+
+        code_entry = ctk.CTkEntry(
+            dialog,
+            width=480,
+            height=38,
+            placeholder_text="KIRANET-ZT-eyJpcCI6...",
+        )
+        code_entry.pack(padx=24, pady=(0, 12))
+
+        status_lbl = ctk.CTkLabel(
+            dialog,
+            text="KiraNet instalará ZeroTier si falta, conectará tu PC y copiará la IP del servidor.",
+            font=("Segoe UI", 12),
+            text_color="#94A3B8",
+        )
+        status_lbl.pack(padx=24, pady=(0, 14), anchor="w")
+
+        def join_action():
+            raw_code = code_entry.get().strip()
+            try:
+                data = ZeroTierManager.parse_invite_code(raw_code)
+            except Exception as e:
+                messagebox.showerror("Código inválido", str(e), parent=dialog)
+                return
+
+            join_btn.configure(state="disabled", text="Conectando a ZeroTier...")
+
+            def update_status(msg: str):
+                clean = re.sub(r"^\[ZEROTIER[^\]]*\]\s*", "", msg)
+                self.after(0, lambda: status_lbl.configure(text=clean, text_color="#38BDF8"))
+
+            def worker():
+                try:
+                    ZeroTierManager.join_and_get_ip(
+                        network_id=data["net"],
+                        api_token=data.get("tok", ""),
+                        member_name="KiraNet-Friend",
+                        log_callback=update_status,
+                    )
+                    server_addr = f"{data['ip']}:{data['port']}"
+                    self.after(0, lambda: self.clipboard_clear())
+                    self.after(0, lambda: self.clipboard_append(server_addr))
+                    self.after(
+                        0,
+                        lambda: messagebox.showinfo(
+                            "¡Conectado!",
+                            f"Ya estás conectado a la red virtual ZeroTier.\n\n"
+                            f"Dirección del servidor ({data.get('game', '')}):\n{server_addr}\n\n"
+                            "La dirección ya se copió a tu portapapeles. Pégala en el juego y entra.",
+                            parent=dialog,
+                        ),
+                    )
+                    self.after(0, dialog.destroy)
+                except Exception as e:
+                    self.after(
+                        0,
+                        lambda: messagebox.showerror("Error al conectar", str(e), parent=dialog),
+                    )
+                    self.after(
+                        0,
+                        lambda: join_btn.configure(state="normal", text="Unirse y Copiar IP"),
+                    )
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        join_btn = ctk.CTkButton(
+            dialog,
+            text="Unirse y Copiar IP",
+            width=480,
+            height=42,
+            fg_color="#0284C7",
+            hover_color="#0369A1",
+            font=("Segoe UI", 14, "bold"),
+            command=join_action,
+        )
+        join_btn.pack(padx=24)
+
     # ---------------- CAMBIO ENTRE PANEL DE CONFIGURACIÓN Y PANEL EN VIVO ----------------
 
     def _switch_to_active_panel(self, game_name: str, server_name: str, port: int, server_ip: str):
-        """Oculta la configuración y muestra el panel de administración en vivo."""
         theme = GAME_THEMES.get(game_name, GAME_THEMES["Minecraft (PaperMC)"])
         self.active_status_card.configure(fg_color=theme["card_tint"], border_color=theme["border"])
         self.active_game_badge.configure(text=game_name, text_color=theme["accent"])
         self.active_srv_title.configure(text=server_name)
-        self.active_conn_lbl.configure(text=f"Puerto: {port}  |  IP de enlace: {server_ip}")
+
+        display_ip = self.current_zt_ip or server_ip
+        self.active_conn_lbl.configure(text=f"IP Servidor: {display_ip}:{port}")
         self.grant_op_btn.configure(fg_color=theme["primary"], hover_color=theme["hover"])
 
-        # Limpiar y poblar botones rápidos según el juego
         for w in self.quick_actions_frame.winfo_children():
             w.destroy()
 
@@ -890,7 +1152,6 @@ class GameServerApp(ctk.CTk):
         UIAnimator.reveal_container(self.active_panel, bg_hex="#2B2B2B", stagger_ms=14, slide_px=40)
 
     def _switch_to_config_panel(self):
-        """Restaura el panel de configuración cuando el servidor se detiene."""
         self.active_panel.grid_forget()
         self.left_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
         UIAnimator.reveal_container(self.left_panel, bg_hex="#2B2B2B", stagger_ms=12, slide_px=35)
@@ -937,12 +1198,8 @@ class GameServerApp(ctk.CTk):
         self.op_player_entry.delete(0, "end")
 
     def _parse_log_for_players(self, line: str):
-        """Detecta entradas y salidas de jugadores desde los logs en tiempo real."""
-        # Minecraft: "[12:00:00 INFO]: Steve joined the game" / "Steve left the game"
         join_mc = re.search(r":\s+([A-Za-z0-9_]{3,16})\s+joined the game", line)
         left_mc = re.search(r":\s+([A-Za-z0-9_]{3,16})\s+left the game", line)
-
-        # Project Zomboid: "User <name> is trying to connect" / "Disconnected player <name>"
         join_pz = re.search(r"User\s+([^\s]+)\s+connected", line, re.IGNORECASE)
         left_pz = re.search(r"Disconnected player\s+([^\s]+)", line, re.IGNORECASE)
 
@@ -1180,7 +1437,11 @@ class GameServerApp(ctk.CTk):
         UIAnimator.fade_in_widget(
             self.start_btn, bg, "#1F6AA5", "#FFFFFF", initial_delay=680
         )
-        UIAnimator.fade_in_text(self.footer_lbl, bg, "#64748B", initial_delay=750)
+        UIAnimator.slide_from_right(self.join_friend_btn, offset_px=50, initial_delay=740)
+        UIAnimator.fade_in_widget(
+            self.join_friend_btn, bg, "#1E293B", "#38BDF8", initial_delay=740
+        )
+        UIAnimator.fade_in_text(self.footer_lbl, bg, "#64748B", initial_delay=800)
 
     def _animate_manager_elements(self):
         UIAnimator.reveal_container(
@@ -1221,7 +1482,6 @@ class GameServerApp(ctk.CTk):
         self.log_to_console(f"\n[INICIANDO] Arrancando servidor ({game_name} - {server_name})...")
         self.active_process = server.start_server()
 
-        # Cambiar al panel de administración en vivo
         self.after(0, lambda: self.stop_btn.configure(state="normal"))
         self.after(
             0,
@@ -1302,9 +1562,7 @@ class GameServerApp(ctk.CTk):
             s.close()
             self.ip_entry.delete(0, "end")
             self.ip_entry.insert(0, local_ip)
-            self.log_to_console(
-                f"[RED] IP local detectada: {local_ip} (Si usas ZeroTier, puedes pegar tu IP de ZeroTier aquí o usar 0.0.0.0)."
-            )
+            self.log_to_console(f"[RED] IP local detectada: {local_ip}.")
         except Exception as e:
             self.log_to_console(f"[RED] No se pudo detectar la IP automáticamente: {e}")
 
@@ -1392,6 +1650,8 @@ class GameServerApp(ctk.CTk):
         target_dir = self.dir_entry.get()
         selected_version = self.version_menu.get()
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
+        net_id = self.zt_net_entry.get().strip()
+        api_token = self.zt_token_entry.get().strip()
 
         self.create_btn.configure(
             state="disabled", text="Descargando y configurando..."
@@ -1401,21 +1661,34 @@ class GameServerApp(ctk.CTk):
             f"Iniciando creación de servidor: {selected_game} -> {target_dir}"
         )
 
-        config = {
-            "version": selected_version,
-            "motd": server_name,
-            "ram_gb": int(self.ram_slider.get()),
-            "server_ip": self.ip_entry.get(),
-            "port": int(self.port_entry.get() or 25565),
-            "max_players": int(self.players_entry.get() or 10),
-            "difficulty": self.diff_menu.get(),
-            "gamemode": self.mode_menu.get(),
-            "online_mode": bool(self.online_switch.get()),
-            "password": self.steam_pass_entry.get(),
-        }
-
         def worker():
             try:
+                # Si el usuario ingresó un Network ID de ZeroTier y aún no conectó, hacerlo ahora
+                if net_id and not self.current_zt_ip:
+                    zt_ip = ZeroTierManager.join_and_get_ip(
+                        network_id=net_id,
+                        api_token=api_token,
+                        member_name="KiraNet-Host",
+                        log_callback=self.log_to_console,
+                    )
+                    self.after(0, lambda: self._on_zerotier_ready(zt_ip, net_id, api_token))
+                    server_ip_val = zt_ip
+                else:
+                    server_ip_val = self.ip_entry.get().strip() or "0.0.0.0"
+
+                config = {
+                    "version": selected_version,
+                    "motd": server_name,
+                    "ram_gb": int(self.ram_slider.get()),
+                    "server_ip": server_ip_val,
+                    "port": int(self.port_entry.get() or 25565),
+                    "max_players": int(self.players_entry.get() or 10),
+                    "difficulty": self.diff_menu.get(),
+                    "gamemode": self.mode_menu.get(),
+                    "online_mode": bool(self.online_switch.get()),
+                    "password": self.steam_pass_entry.get(),
+                }
+
                 if selected_game == "Minecraft (PaperMC)":
                     server = MinecraftPaperServer(
                         server_dir=target_dir, log_callback=self.log_to_console

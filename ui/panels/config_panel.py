@@ -15,7 +15,7 @@ from utils.zerotier_manager import ZeroTierManager
 
 
 class ConfigPanel(ctk.CTkScrollableFrame):
-    """Panel de configuración con diseño limpio tipo NVIDIA Broadcast."""
+    """Panel de configuración con diseño limpio tipo NVIDIA Broadcast e íconos por sección."""
 
     def __init__(
         self,
@@ -77,7 +77,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.hero_badge_lbl = ctk.CTkLabel(
             nav_bar,
-            text="DEDICATED SERVER STUDIO",
+            text="⚡ DEDICATED SERVER STUDIO",
             font=("Segoe UI", 11, "bold"),
             text_color="#76B900",
         )
@@ -124,7 +124,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         # ---------------- BIBLIOTECA DE SERVIDORES GUARDADOS ----------------
         self.sec_saved_lbl = ctk.CTkLabel(
             self,
-            text="SERVIDORES GUARDADOS",
+            text="📚  SERVIDORES GUARDADOS",
             font=("Segoe UI", 12, "bold"),
             text_color="#76B900",
         )
@@ -180,7 +180,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         # ---------------- SECCIÓN: PERFIL DE JUEGO Y PARÁMETROS ----------------
         self.sec_game_lbl = ctk.CTkLabel(
             self,
-            text="PERFIL DEL SERVIDOR",
+            text="🎮  PERFIL DEL SERVIDOR",
             font=("Segoe UI", 12, "bold"),
             text_color="#76B900",
         )
@@ -201,7 +201,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         # Carpeta
         ctk.CTkLabel(
             self,
-            text="Directorio de instalación",
+            text="📁  Directorio de instalación",
             font=("Segoe UI", 13, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w", padx=20)
@@ -228,7 +228,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.browse_btn = ctk.CTkButton(
             dir_frame,
-            text="Examinar",
+            text="📂 Examinar",
             width=95,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
@@ -248,7 +248,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         v_col.pack(side="left", padx=(0, 15))
         ctk.CTkLabel(
             v_col,
-            text="Versión / Rama",
+            text="🏷️  Versión / Rama",
             font=("Segoe UI", 13, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w")
@@ -267,7 +267,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         n_col.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(
             n_col,
-            text="Nombre visible del servidor",
+            text="✏️  Nombre visible del servidor",
             font=("Segoe UI", 13, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w")
@@ -288,7 +288,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         ram_header.pack(fill="x", padx=20)
         ctk.CTkLabel(
             ram_header,
-            text="Asignación de Memoria RAM",
+            text="🧠  Asignación de Memoria RAM",
             font=("Segoe UI", 13, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(side="left")
@@ -318,7 +318,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         # ---------------- SECCIÓN: RED P2P Y ZEROTIER ----------------
         self.net_title_lbl = ctk.CTkLabel(
             self,
-            text="RED P2P Y CONEXIÓN (ZEROTIER ONE)",
+            text="🌐  RED P2P Y CONEXIÓN (ZEROTIER ONE)",
             font=("Segoe UI", 12, "bold"),
             text_color="#76B900",
         )
@@ -335,7 +335,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkLabel(
             self.net_frame,
-            text="IP del servidor (automática con ZeroTier)",
+            text="📡  IP del servidor (automática con ZeroTier)",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).grid(row=0, column=0, columnspan=2, sticky="w", padx=14, pady=(10, 2))
@@ -353,7 +353,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkButton(
             self.net_frame,
-            text="IP Local",
+            text="🔍 IP Local",
             width=95,
             height=32,
             corner_radius=NV_STYLE["radius_control"],
@@ -367,7 +367,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkLabel(
             self.net_frame,
-            text="Puerto",
+            text="🔌  Puerto",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).grid(row=0, column=2, sticky="w", padx=8, pady=(10, 2))
@@ -384,7 +384,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkLabel(
             self.net_frame,
-            text="Máx. Jugadores",
+            text="👥  Máx. Jugadores",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).grid(row=2, column=0, sticky="w", padx=14)
@@ -404,15 +404,15 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkLabel(
             zt_header,
-            text="Red Virtual P2P",
+            text="🔗  Red Virtual P2P",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         ).pack(side="left")
 
         ctk.CTkButton(
             zt_header,
-            text="Crear Red Gratis en ZeroTier ↗",
-            width=205,
+            text="➕ Crear Red Gratis en ZeroTier ↗",
+            width=215,
             height=26,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
@@ -449,7 +449,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.connect_zt_btn = ctk.CTkButton(
             self.net_frame,
-            text="Conectar ZeroTier y Asignar IP Virtual",
+            text="⚡ Conectar ZeroTier y Asignar IP Virtual",
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
@@ -467,7 +467,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         # ---------------- SECCIÓN: REGLAS DEL JUEGO ----------------
         self.sec_rules_lbl = ctk.CTkLabel(
             self,
-            text="REGLAS Y MODO DE JUEGO",
+            text="⚙️  REGLAS Y MODO DE JUEGO",
             font=("Segoe UI", 12, "bold"),
             text_color="#76B900",
         )
@@ -484,7 +484,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.mc_diff_label = ctk.CTkLabel(
             self.dynamic_frame,
-            text="Dificultad",
+            text="⚔️  Dificultad",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         )
@@ -500,7 +500,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.mc_mode_label = ctk.CTkLabel(
             self.dynamic_frame,
-            text="Modo de juego",
+            text="🧭  Modo de juego",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         )
@@ -516,7 +516,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.online_switch = ctk.CTkSwitch(
             self.dynamic_frame,
-            text="Verificar cuentas oficiales (online-mode)",
+            text="🛡️ Verificar cuentas oficiales (online-mode)",
             font=("Segoe UI", 13),
             text_color=NV_STYLE["text_primary"],
         )
@@ -524,7 +524,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.steam_pass_label = ctk.CTkLabel(
             self.dynamic_frame,
-            text="Contraseña del servidor / Admin (mín. 5 caracteres)",
+            text="🔑  Contraseña del servidor / Admin (mín. 5 caracteres)",
             font=("Segoe UI", 12, "bold"),
             text_color=NV_STYLE["text_primary"],
         )
@@ -540,7 +540,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         # ---------------- BOTONES DE ACCIÓN FINALES ----------------
         self.create_btn = ctk.CTkButton(
             self,
-            text="DESCARGAR, CONFIGURAR Y EJECUTAR",
+            text="🚀  DESCARGAR, CONFIGURAR Y EJECUTAR",
             height=44,
             corner_radius=NV_STYLE["radius_control"],
             fg_color="#4C9A2A",
@@ -553,7 +553,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         ctk.CTkButton(
             self,
-            text="Abrir Carpeta del Servidor",
+            text="📁  Abrir Carpeta del Servidor",
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
@@ -608,7 +608,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     0,
                     lambda: self.connect_zt_btn.configure(
                         state="normal",
-                        text="Conectar ZeroTier y Asignar IP Virtual",
+                        text="⚡ Conectar ZeroTier y Asignar IP Virtual",
                     ),
                 )
 
@@ -737,7 +737,6 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             theme["border"],
         )
 
-        # Encabezados de sección en mayúsculas (estilo NVIDIA Broadcast)
         self.hero_badge_lbl.configure(text_color=accent)
         self.sec_saved_lbl.configure(text_color=accent)
         self.sec_game_lbl.configure(text_color=accent)
@@ -745,7 +744,6 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.sec_rules_lbl.configure(text_color=accent)
         self.ram_value_lbl.configure(text_color=accent)
 
-        # Botones principales y selectores con estilo plano
         self.game_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
         self.launch_saved_btn.configure(fg_color=primary, hover_color=hover)
         self.create_btn.configure(fg_color=primary, hover_color=hover)
@@ -856,7 +854,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         net_id = self.zt_net_entry.get().strip()
         api_token = self.zt_token_entry.get().strip()
 
-        self.create_btn.configure(state="disabled", text="DESCARGANDO Y CONFIGURANDO...")
+        self.create_btn.configure(state="disabled", text="⏳  DESCARGANDO Y CONFIGURANDO...")
         self.on_log("\n" + "=" * 60)
         self.on_log(f"Iniciando creación de servidor: {selected_game} -> {target_dir}")
 
@@ -915,7 +913,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 self.after(
                     0,
                     lambda: self.create_btn.configure(
-                        state="normal", text="DESCARGAR, CONFIGURAR Y EJECUTAR"
+                        state="normal", text="🚀  DESCARGAR, CONFIGURAR Y EJECUTAR"
                     ),
                 )
 
@@ -936,7 +934,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 self.after(
                     0,
                     lambda: self.create_btn.configure(
-                        state="normal", text="DESCARGAR, CONFIGURAR Y EJECUTAR"
+                        state="normal", text="🚀  DESCARGAR, CONFIGURAR Y EJECUTAR"
                     ),
                 )
                 self.after(0, lambda: messagebox.showerror("Error", str(e)))

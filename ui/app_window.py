@@ -16,13 +16,16 @@ ctk.set_default_color_theme("blue")
 
 
 class GameServerApp(ctk.CTk):
-    """Ventana principal y coordinadora de vistas de KiraNet."""
+    """Ventana principal fija en 1600x900 y centrada en pantalla."""
+
+    WINDOW_WIDTH = 1600
+    WINDOW_HEIGHT = 900
 
     def __init__(self):
         super().__init__()
         self.title("KiraNet - Crea, Configura y Juega")
-        self.geometry("1600x900")
-        self.minsize(1280, 800)
+        self._center_window(self.WINDOW_WIDTH, self.WINDOW_HEIGHT)
+        self.resizable(False, False)
 
         self.store = ServerStore()
         self._bg_cache: dict[str, ctk.CTkImage] = {}
@@ -42,7 +45,6 @@ class GameServerApp(ctk.CTk):
             self.main_container, fg_color=NV_STYLE["bg_root"], corner_radius=0
         )
 
-        # Capa de fondo dinámico por juego
         self.bg_label = ctk.CTkLabel(self.manager_view, text="")
         self.bg_label.place(x=0, y=0, relwidth=1.0, relheight=1.0)
 
@@ -79,6 +81,14 @@ class GameServerApp(ctk.CTk):
         )
         self._show_welcome()
 
+    def _center_window(self, width: int, height: int):
+        self.update_idletasks()
+        screen_w = self.winfo_screenwidth()
+        screen_h = self.winfo_screenheight()
+        pos_x = max(0, (screen_w - width) // 2)
+        pos_y = max(0, (screen_h - height) // 2)
+        self.geometry(f"{width}x{height}+{pos_x}+{pos_y}")
+
     # ---------------- FONDO DINÁMICO POR JUEGO ----------------
 
     def _get_dimmed_bg(self, game_name: str) -> ctk.CTkImage | None:
@@ -91,10 +101,15 @@ class GameServerApp(ctk.CTk):
 
         try:
             with Image.open(bg_path) as img:
-                rgb = img.convert("RGB").resize((1600, 900), Image.Resampling.BILINEAR)
-                # Atenuar brillo al 38% para mantener contraste alto estilo NVIDIA
+                rgb = img.convert("RGB").resize(
+                    (self.WINDOW_WIDTH, self.WINDOW_HEIGHT), Image.Resampling.BILINEAR
+                )
                 darkened = ImageEnhance.Brightness(rgb).enhance(0.38)
-                ctk_img = ctk.CTkImage(light_image=darkened, dark_image=darkened, size=(1600, 900))
+                ctk_img = ctk.CTkImage(
+                    light_image=darkened,
+                    dark_image=darkened,
+                    size=(self.WINDOW_WIDTH, self.WINDOW_HEIGHT),
+                )
                 self._bg_cache[game_name] = ctk_img
                 return ctk_img
         except Exception:

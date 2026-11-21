@@ -32,6 +32,8 @@ GAME_BACKGROUNDS = {
     "Don't Starve Together": BASE_DIR / "assets" / "img" / "dst-fondo.png",
 }
 
+WELCOME_BG = BASE_DIR / "assets" / "img" / "inicio-fondo.png"
+
 NV_STYLE = {
     "bg_root": "#141414",
     "bg_surface": "#1C1C1C",

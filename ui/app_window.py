@@ -1,5 +1,6 @@
 from tkinter import messagebox
 import customtkinter as ctk
+from PIL import Image, ImageEnhance
 
 from core.server_runner import ServerRunner
 from core.server_store import ServerStore
@@ -7,6 +8,7 @@ from ui.dialogs.join_dialog import JoinFriendDialog
 from ui.panels.active_panel import ActiveServerPanel
 from ui.panels.config_panel import ConfigPanel
 from ui.panels.console_widget import ConsolePanel
+from ui.theme import GAME_BACKGROUNDS, NV_STYLE
 from ui.views.welcome_view import WelcomeView
 
 ctk.set_appearance_mode("dark")
@@ -23,8 +25,9 @@ class GameServerApp(ctk.CTk):
         self.minsize(1280, 800)
 
         self.store = ServerStore()
+        self._bg_cache: dict[str, ctk.CTkImage] = {}
 
-        self.main_container = ctk.CTkFrame(self, fg_color="#161920")
+        self.main_container = ctk.CTkFrame(self, fg_color=NV_STYLE["bg_root"], corner_radius=0)
         self.main_container.pack(fill="both", expand=True)
 
         # Vista de Bienvenida
@@ -34,9 +37,16 @@ class GameServerApp(ctk.CTk):
             on_open_join=self._open_join_dialog,
         )
 
-        # Vista del Gestor (Panel Izquierdo + Consola Derecha)
-        self.manager_view = ctk.CTkFrame(self.main_container, fg_color="#242424")
-        self.manager_view.grid_columnconfigure(0, weight=1, minsize=580)
+        # Vista del Gestor (Fondo dinámico + Panel Izquierdo + Consola Derecha)
+        self.manager_view = ctk.CTkFrame(
+            self.main_container, fg_color=NV_STYLE["bg_root"], corner_radius=0
+        )
+
+        # Capa de fondo dinámico por juego
+        self.bg_label = ctk.CTkLabel(self.manager_view, text="")
+        self.bg_label.place(x=0, y=0, relwidth=1.0, relheight=1.0)
+
+        self.manager_view.grid_columnconfigure(0, weight=1, minsize=590)
         self.manager_view.grid_columnconfigure(1, weight=2)
         self.manager_view.grid_rowconfigure(0, weight=1)
 
@@ -57,7 +67,7 @@ class GameServerApp(ctk.CTk):
             store=self.store,
             on_back_welcome=self._show_welcome,
             on_log=self.console_panel.log,
-            on_theme_changed=self.console_panel.set_border_color,
+            on_theme_changed=self._on_game_theme_changed,
             on_launch_requested=self._launch_server,
         )
         self.config_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
@@ -68,6 +78,33 @@ class GameServerApp(ctk.CTk):
             "KiraNet listo. Crea un servidor nuevo o selecciona uno existente arriba para iniciarlo."
         )
         self._show_welcome()
+
+    # ---------------- FONDO DINÁMICO POR JUEGO ----------------
+
+    def _get_dimmed_bg(self, game_name: str) -> ctk.CTkImage | None:
+        if game_name in self._bg_cache:
+            return self._bg_cache[game_name]
+
+        bg_path = GAME_BACKGROUNDS.get(game_name)
+        if not bg_path or not bg_path.exists():
+            return None
+
+        try:
+            with Image.open(bg_path) as img:
+                rgb = img.convert("RGB").resize((1600, 900), Image.Resampling.BILINEAR)
+                # Atenuar brillo al 38% para mantener contraste alto estilo NVIDIA
+                darkened = ImageEnhance.Brightness(rgb).enhance(0.38)
+                ctk_img = ctk.CTkImage(light_image=darkened, dark_image=darkened, size=(1600, 900))
+                self._bg_cache[game_name] = ctk_img
+                return ctk_img
+        except Exception:
+            return None
+
+    def _on_game_theme_changed(self, game_name: str, border_hex: str):
+        self.console_panel.set_border_color(border_hex)
+        bg_img = self._get_dimmed_bg(game_name)
+        if bg_img:
+            self.bg_label.configure(image=bg_img, text="")
 
     # ---------------- NAVEGACIÓN ----------------
 

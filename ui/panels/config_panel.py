@@ -1,21 +1,21 @@
 import os
 import socket
 import threading
-import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox
 from typing import Callable
 import customtkinter as ctk
+from PIL import Image
 
 from core.server_store import ServerStore
 from games.minecraft_paper import MinecraftPaperServer
 from games.steam_server import SteamGameServer
-from ui.theme import DEFAULT_PORTS, GAME_ICONS, GAME_THEMES
+from ui.theme import DEFAULT_PORTS, GAME_ICONS, GAME_THEMES, NV_STYLE
 from utils.zerotier_manager import ZeroTierManager
 
 
 class ConfigPanel(ctk.CTkScrollableFrame):
-    """Panel izquierdo para crear servidores nuevos, cargar guardados y conectar ZeroTier."""
+    """Panel de configuración con diseño limpio tipo NVIDIA Broadcast."""
 
     def __init__(
         self,
@@ -23,11 +23,18 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         store: ServerStore,
         on_back_welcome: Callable[[], None],
         on_log: Callable[[str], None],
-        on_theme_changed: Callable[[str], None],
+        on_theme_changed: Callable[[str, str], None],
         on_launch_requested: Callable[[object, str, str, int, str, str], None],
         **kwargs,
     ):
-        super().__init__(master, corner_radius=12, fg_color="#2B2B2B", **kwargs)
+        super().__init__(
+            master,
+            corner_radius=NV_STYLE["radius_card"],
+            fg_color=NV_STYLE["bg_surface"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            **kwargs,
+        )
         self.store = store
         self.on_back_welcome = on_back_welcome
         self.on_log = on_log
@@ -44,97 +51,111 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self._on_game_change("Minecraft (PaperMC)")
         self.refresh_saved_servers()
 
+    def _add_divider(self):
+        div = ctk.CTkFrame(self, height=1, fg_color="#2C2C2C", corner_radius=0)
+        div.pack(fill="x", padx=20, pady=12)
+
     def _build_ui(self):
+        # ---------------- CABECERA LIMPIA ESTILO NVIDIA ----------------
         nav_bar = ctk.CTkFrame(self, fg_color="transparent")
-        nav_bar.pack(fill="x", padx=20, pady=(12, 0))
+        nav_bar.pack(fill="x", padx=20, pady=(14, 4))
 
         ctk.CTkButton(
             nav_bar,
-            text="← Inicio",
-            width=85,
-            height=28,
-            fg_color="#2B2D42",
-            hover_color="#3A3D5B",
-            text_color="#FFFFFF",
-            font=("Segoe UI", 12, "bold"),
+            text="← INICIO",
+            width=82,
+            height=26,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            text_color=NV_STYLE["text_primary"],
+            font=("Segoe UI", 11, "bold"),
             command=self.on_back_welcome,
         ).pack(side="left")
 
+        self.hero_badge_lbl = ctk.CTkLabel(
+            nav_bar,
+            text="DEDICATED SERVER STUDIO",
+            font=("Segoe UI", 11, "bold"),
+            text_color="#76B900",
+        )
+        self.hero_badge_lbl.pack(side="right")
+
         header_frame = ctk.CTkFrame(self, fg_color="transparent")
-        header_frame.pack(fill="x", padx=20, pady=(10, 12))
+        header_frame.pack(fill="x", padx=20, pady=(6, 10))
 
         title_col = ctk.CTkFrame(header_frame, fg_color="transparent")
         title_col.pack(side="left", fill="both", expand=True)
 
         ctk.CTkLabel(
             title_col,
-            text="KiraNet",
-            font=("Segoe UI", 28, "bold"),
-            text_color="#F8FAFC",
+            text="KiraNet Control Center",
+            font=("Segoe UI", 24, "bold"),
+            text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w")
 
         ctk.CTkLabel(
             title_col,
-            text="Crea, configura y juega sin tocar archivos técnicos",
-            text_color="#94A3B8",
-            font=("Segoe UI", 13),
+            text="Despliegue automático de servidores y red P2P sin abrir puertos",
+            text_color=NV_STYLE["text_secondary"],
+            font=("Segoe UI", 12),
             justify="left",
         ).pack(pady=(2, 0), anchor="w")
 
         self.icon_box = ctk.CTkFrame(
             header_frame,
-            width=88,
-            height=88,
-            corner_radius=14,
-            fg_color="#1A1D24",
-            border_width=2,
-            border_color="#2E7D32",
+            width=68,
+            height=68,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color="#141414",
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
         )
         self.icon_box.pack(side="right", padx=(10, 0))
         self.icon_box.pack_propagate(False)
 
-        self.game_icon_label = ctk.CTkLabel(self.icon_box, text="", text_color="#4ADE80")
+        self.game_icon_label = ctk.CTkLabel(self.icon_box, text="", text_color="#76B900")
         self.game_icon_label.place(relx=0.5, rely=0.5, anchor="center")
 
-        # Biblioteca de servidores existentes
-        saved_frame = ctk.CTkFrame(
+        self._add_divider()
+
+        # ---------------- BIBLIOTECA DE SERVIDORES GUARDADOS ----------------
+        self.sec_saved_lbl = ctk.CTkLabel(
             self,
-            fg_color="#181B22",
-            corner_radius=10,
-            border_width=1,
-            border_color="#334155",
+            text="SERVIDORES GUARDADOS",
+            font=("Segoe UI", 12, "bold"),
+            text_color="#76B900",
         )
-        saved_frame.pack(fill="x", padx=20, pady=(0, 16))
+        self.sec_saved_lbl.pack(anchor="w", padx=20, pady=(0, 6))
 
-        ctk.CTkLabel(
-            saved_frame,
-            text="Mis Servidores Guardados (Inicia o cambia de servidor)",
-            font=("Segoe UI", 13, "bold"),
-            text_color="#38BDF8",
-        ).pack(anchor="w", padx=14, pady=(10, 6))
-
-        saved_row = ctk.CTkFrame(saved_frame, fg_color="transparent")
-        saved_row.pack(fill="x", padx=14, pady=(0, 12))
+        saved_row = ctk.CTkFrame(self, fg_color="transparent")
+        saved_row.pack(fill="x", padx=20, pady=(0, 4))
 
         self.saved_servers_menu = ctk.CTkOptionMenu(
             saved_row,
             values=["Sin servidores guardados aún"],
-            width=325,
+            width=355,
             height=34,
-            fg_color="#262B36",
-            button_color="#334155",
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            button_color="#333333",
+            button_hover_color="#444444",
+            text_color=NV_STYLE["text_primary"],
             command=self._on_saved_server_select,
         )
         self.saved_servers_menu.pack(side="left", padx=(0, 6))
 
         self.launch_saved_btn = ctk.CTkButton(
             saved_row,
-            text="▶ Iniciar",
+            text="▶ INICIAR",
             width=95,
             height=34,
-            fg_color="#0284C7",
-            hover_color="#0369A1",
-            font=("Segoe UI", 13, "bold"),
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color="#4C9A2A",
+            hover_color="#3B7A20",
+            font=("Segoe UI", 12, "bold"),
             state="disabled",
             command=self._start_selected_saved_server,
         )
@@ -145,51 +166,81 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             text="↻",
             width=36,
             height=34,
-            fg_color="#2B2D42",
-            hover_color="#3A3D5B",
-            font=("Segoe UI", 15, "bold"),
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            font=("Segoe UI", 14, "bold"),
             command=self.refresh_saved_servers,
         ).pack(side="left")
 
-        # 1. Selector de Juego
-        ctk.CTkLabel(
+        self._add_divider()
+
+        # ---------------- SECCIÓN: PERFIL DE JUEGO Y PARÁMETROS ----------------
+        self.sec_game_lbl = ctk.CTkLabel(
             self,
-            text="1. Selecciona el Juego:",
-            font=("Segoe UI", 15, "bold"),
-            text_color="#DCE4EE",
-        ).pack(anchor="w", padx=20)
+            text="PERFIL DEL SERVIDOR",
+            font=("Segoe UI", 12, "bold"),
+            text_color="#76B900",
+        )
+        self.sec_game_lbl.pack(anchor="w", padx=20, pady=(0, 6))
+
         self.game_menu = ctk.CTkOptionMenu(
             self,
             values=["Minecraft (PaperMC)", "Project Zomboid", "Valheim"],
             width=500,
-            height=48,
-            corner_radius=10,
-            font=("Segoe UI", 16, "bold"),
-            dropdown_font=("Segoe UI", 15),
+            height=40,
+            corner_radius=NV_STYLE["radius_control"],
+            font=("Segoe UI", 14, "bold"),
+            dropdown_font=("Segoe UI", 13),
             command=self._on_game_change,
         )
-        self.game_menu.pack(padx=20, pady=(6, 14), anchor="w")
+        self.game_menu.pack(padx=20, pady=(0, 12), anchor="w")
 
-        # 2. Carpeta de destino
+        # Carpeta
         ctk.CTkLabel(
             self,
-            text="2. Carpeta de instalación:",
-            font=("Segoe UI", 14, "bold"),
-            text_color="#DCE4EE",
+            text="Directorio de instalación",
+            font=("Segoe UI", 13, "bold"),
+            text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w", padx=20)
-        dir_frame = ctk.CTkFrame(self, fg_color="transparent")
-        dir_frame.pack(fill="x", padx=20, pady=(4, 12))
+        ctk.CTkLabel(
+            self,
+            text="Ruta local donde se descargarán los binarios y mundos",
+            font=("Segoe UI", 11),
+            text_color=NV_STYLE["text_secondary"],
+        ).pack(anchor="w", padx=20, pady=(0, 4))
 
-        self.dir_entry = ctk.CTkEntry(dir_frame, width=395, height=34)
+        dir_frame = ctk.CTkFrame(self, fg_color="transparent")
+        dir_frame.pack(fill="x", padx=20, pady=(0, 12))
+
+        self.dir_entry = ctk.CTkEntry(
+            dir_frame,
+            width=395,
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+        )
         self.dir_entry.insert(0, "test_servers/minecraft/Servidor_KiraNet")
         self.dir_entry.pack(side="left", padx=(0, 8))
 
         self.browse_btn = ctk.CTkButton(
-            dir_frame, text="Explorar", width=95, height=34, command=self._browse_folder
+            dir_frame,
+            text="Examinar",
+            width=95,
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            command=self._browse_folder,
         )
         self.browse_btn.pack(side="left")
 
-        # 3. Versión y Nombre
+        # Versión y Nombre
         meta_frame = ctk.CTkFrame(self, fg_color="transparent")
         meta_frame.pack(fill="x", padx=20, pady=(0, 12))
 
@@ -197,227 +248,322 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         v_col.pack(side="left", padx=(0, 15))
         ctk.CTkLabel(
             v_col,
-            text="3. Versión / Rama:",
-            font=("Segoe UI", 14, "bold"),
-            text_color="#DCE4EE",
+            text="Versión / Rama",
+            font=("Segoe UI", 13, "bold"),
+            text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w")
-        self.version_menu = ctk.CTkOptionMenu(v_col, values=["Cargando..."], width=170, height=34)
+        self.version_menu = ctk.CTkOptionMenu(
+            v_col,
+            values=["Cargando..."],
+            width=170,
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            button_color="#333333",
+        )
         self.version_menu.pack(pady=(4, 0))
 
         n_col = ctk.CTkFrame(meta_frame, fg_color="transparent")
         n_col.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(
             n_col,
-            text="4. Nombre visible del servidor:",
-            font=("Segoe UI", 14, "bold"),
-            text_color="#DCE4EE",
+            text="Nombre visible del servidor",
+            font=("Segoe UI", 13, "bold"),
+            text_color=NV_STYLE["text_primary"],
         ).pack(anchor="w")
-        self.motd_entry = ctk.CTkEntry(n_col, width=310, height=34)
+        self.motd_entry = ctk.CTkEntry(
+            n_col,
+            width=310,
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+        )
         self.motd_entry.insert(0, "Servidor KiraNet")
         self.motd_entry.pack(pady=(4, 0), anchor="w")
         self.motd_entry.bind("<KeyRelease>", lambda _e: self._sync_server_folder_path())
 
-        # 5. RAM asignada
-        self.ram_label = ctk.CTkLabel(
-            self,
-            text="5. Memoria RAM asignada: 4 GB",
-            font=("Segoe UI", 14, "bold"),
-            text_color="#DCE4EE",
+        # RAM Slider estilo NVIDIA
+        ram_header = ctk.CTkFrame(self, fg_color="transparent")
+        ram_header.pack(fill="x", padx=20)
+        ctk.CTkLabel(
+            ram_header,
+            text="Asignación de Memoria RAM",
+            font=("Segoe UI", 13, "bold"),
+            text_color=NV_STYLE["text_primary"],
+        ).pack(side="left")
+        self.ram_value_lbl = ctk.CTkLabel(
+            ram_header,
+            text="4 GB",
+            font=("Consolas", 13, "bold"),
+            text_color="#76B900",
         )
-        self.ram_label.pack(anchor="w", padx=20)
+        self.ram_value_lbl.pack(side="right", padx=(0, 20))
+
         self.ram_slider = ctk.CTkSlider(
             self,
             from_=2,
             to=16,
             number_of_steps=14,
             width=500,
+            height=16,
             command=self._update_ram_label,
         )
         self.ram_slider.set(4)
-        self.ram_slider.pack(padx=20, pady=(6, 14), anchor="w")
+        self.ram_slider.pack(padx=20, pady=(6, 4), anchor="w")
         self._disable_slider_scroll(self.ram_slider)
 
-        # 6. Sección de Red y ZeroTier One
+        self._add_divider()
+
+        # ---------------- SECCIÓN: RED P2P Y ZEROTIER ----------------
+        self.net_title_lbl = ctk.CTkLabel(
+            self,
+            text="RED P2P Y CONEXIÓN (ZEROTIER ONE)",
+            font=("Segoe UI", 12, "bold"),
+            text_color="#76B900",
+        )
+        self.net_title_lbl.pack(anchor="w", padx=20, pady=(0, 6))
+
         self.net_frame = ctk.CTkFrame(
             self,
-            fg_color="#142218",
-            corner_radius=10,
+            fg_color="#171717",
+            corner_radius=NV_STYLE["radius_card"],
             border_width=1,
-            border_color="#22543D",
+            border_color=NV_STYLE["border_subtle"],
         )
-        self.net_frame.pack(fill="x", padx=20, pady=(0, 14))
-
-        self.net_title_lbl = ctk.CTkLabel(
-            self.net_frame,
-            text="6. Configuración de Red y Conexión",
-            font=("Segoe UI", 14, "bold"),
-            text_color="#4ADE80",
-        )
-        self.net_title_lbl.grid(row=0, column=0, columnspan=3, sticky="w", padx=15, pady=(10, 6))
+        self.net_frame.pack(fill="x", padx=20, pady=(0, 4))
 
         ctk.CTkLabel(
             self.net_frame,
-            text="IP del servidor (se rellena sola al conectar ZeroTier):",
+            text="IP del servidor (automática con ZeroTier)",
             font=("Segoe UI", 12, "bold"),
-            text_color="#DCE4EE",
-        ).grid(row=1, column=0, columnspan=2, sticky="w", padx=15)
-        self.ip_entry = ctk.CTkEntry(self.net_frame, width=220, height=32)
+            text_color=NV_STYLE["text_primary"],
+        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=14, pady=(10, 2))
+
+        self.ip_entry = ctk.CTkEntry(
+            self.net_frame,
+            width=215,
+            height=32,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+        )
         self.ip_entry.insert(0, "0.0.0.0")
-        self.ip_entry.grid(row=2, column=0, sticky="w", padx=(15, 5), pady=(2, 8))
+        self.ip_entry.grid(row=1, column=0, sticky="w", padx=(14, 5), pady=(0, 8))
 
         ctk.CTkButton(
             self.net_frame,
-            text="Detectar IP Local",
-            width=120,
+            text="IP Local",
+            width=95,
             height=32,
-            fg_color="#2B2D42",
-            text_color="#FFFFFF",
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            text_color=NV_STYLE["text_primary"],
             command=self._detect_local_ip,
-        ).grid(row=2, column=1, sticky="w", padx=5, pady=(2, 8))
+        ).grid(row=1, column=1, sticky="w", padx=5, pady=(0, 8))
 
         ctk.CTkLabel(
             self.net_frame,
-            text="Puerto:",
+            text="Puerto",
             font=("Segoe UI", 12, "bold"),
-            text_color="#DCE4EE",
-        ).grid(row=1, column=2, sticky="w", padx=10)
-        self.port_entry = ctk.CTkEntry(self.net_frame, width=100, height=32)
+            text_color=NV_STYLE["text_primary"],
+        ).grid(row=0, column=2, sticky="w", padx=8, pady=(10, 2))
+        self.port_entry = ctk.CTkEntry(
+            self.net_frame,
+            width=110,
+            height=32,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+        )
         self.port_entry.insert(0, "25565")
-        self.port_entry.grid(row=2, column=2, sticky="w", padx=10, pady=(2, 8))
+        self.port_entry.grid(row=1, column=2, sticky="w", padx=8, pady=(0, 8))
 
         ctk.CTkLabel(
             self.net_frame,
-            text="Máx. Jugadores:",
+            text="Máx. Jugadores",
             font=("Segoe UI", 12, "bold"),
-            text_color="#DCE4EE",
-        ).grid(row=3, column=0, sticky="w", padx=15)
-        self.players_entry = ctk.CTkEntry(self.net_frame, width=100, height=32)
+            text_color=NV_STYLE["text_primary"],
+        ).grid(row=2, column=0, sticky="w", padx=14)
+        self.players_entry = ctk.CTkEntry(
+            self.net_frame,
+            width=100,
+            height=32,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+        )
         self.players_entry.insert(0, "10")
-        self.players_entry.grid(row=4, column=0, sticky="w", padx=15, pady=(2, 8))
+        self.players_entry.grid(row=3, column=0, sticky="w", padx=14, pady=(2, 8))
 
         zt_header = ctk.CTkFrame(self.net_frame, fg_color="transparent")
-        zt_header.grid(row=5, column=0, columnspan=3, sticky="ew", padx=15, pady=(6, 4))
+        zt_header.grid(row=4, column=0, columnspan=3, sticky="ew", padx=14, pady=(4, 4))
 
         ctk.CTkLabel(
             zt_header,
-            text="Red Virtual P2P (ZeroTier One):",
+            text="Red Virtual P2P",
             font=("Segoe UI", 12, "bold"),
-            text_color="#38BDF8",
+            text_color=NV_STYLE["text_primary"],
         ).pack(side="left")
 
         ctk.CTkButton(
             zt_header,
-            text="🌐 Crear Cuenta / Red en ZeroTier",
-            width=215,
+            text="Crear Red Gratis en ZeroTier ↗",
+            width=205,
             height=26,
-            fg_color="#1E293B",
-            hover_color="#334155",
-            text_color="#38BDF8",
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            text_color=NV_STYLE["text_primary"],
             font=("Segoe UI", 11, "bold"),
             command=self._open_zerotier_portal,
         ).pack(side="right")
 
         self.zt_net_entry = ctk.CTkEntry(
             self.net_frame,
-            width=220,
+            width=215,
             height=32,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
             placeholder_text="Network ID (16 caracteres)",
         )
-        self.zt_net_entry.grid(row=6, column=0, sticky="w", padx=(15, 5), pady=(2, 6))
+        self.zt_net_entry.grid(row=5, column=0, sticky="w", padx=(14, 5), pady=(2, 6))
 
         self.zt_token_entry = ctk.CTkEntry(
             self.net_frame,
-            width=230,
+            width=235,
             height=32,
             show="*",
-            placeholder_text="API Token (Opcional: auto-acepta amigos)",
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+            placeholder_text="API Token (Opcional)",
         )
-        self.zt_token_entry.grid(row=6, column=1, columnspan=2, sticky="w", padx=5, pady=(2, 6))
+        self.zt_token_entry.grid(row=5, column=1, columnspan=2, sticky="w", padx=5, pady=(2, 6))
 
         self.connect_zt_btn = ctk.CTkButton(
             self.net_frame,
-            text="⚡ Instalar / Conectar ZeroTier y Asignar IP al Servidor",
+            text="Conectar ZeroTier y Asignar IP Virtual",
             height=34,
-            fg_color="#0284C7",
-            hover_color="#0369A1",
-            text_color="#FFFFFF",
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color="#4A4A4A",
+            text_color=NV_STYLE["text_primary"],
             font=("Segoe UI", 12, "bold"),
             command=self._connect_zerotier_host,
         )
-        self.connect_zt_btn.grid(row=7, column=0, columnspan=3, sticky="ew", padx=15, pady=(2, 12))
+        self.connect_zt_btn.grid(row=6, column=0, columnspan=3, sticky="ew", padx=14, pady=(2, 12))
 
-        # 7. Contenedor dinámico por juego
+        self._add_divider()
+
+        # ---------------- SECCIÓN: REGLAS DEL JUEGO ----------------
+        self.sec_rules_lbl = ctk.CTkLabel(
+            self,
+            text="REGLAS Y MODO DE JUEGO",
+            font=("Segoe UI", 12, "bold"),
+            text_color="#76B900",
+        )
+        self.sec_rules_lbl.pack(anchor="w", padx=20, pady=(0, 6))
+
         self.dynamic_frame = ctk.CTkFrame(
             self,
-            fg_color="#1E1E24",
-            corner_radius=10,
+            fg_color="#171717",
+            corner_radius=NV_STYLE["radius_card"],
             border_width=1,
-            border_color="#22543D",
+            border_color=NV_STYLE["border_subtle"],
         )
-        self.dynamic_frame.pack(fill="x", padx=20, pady=(0, 16))
+        self.dynamic_frame.pack(fill="x", padx=20, pady=(0, 14))
 
         self.mc_diff_label = ctk.CTkLabel(
             self.dynamic_frame,
-            text="Dificultad:",
-            font=("Segoe UI", 13, "bold"),
-            text_color="#DCE4EE",
+            text="Dificultad",
+            font=("Segoe UI", 12, "bold"),
+            text_color=NV_STYLE["text_primary"],
         )
         self.diff_menu = ctk.CTkOptionMenu(
-            self.dynamic_frame, values=["peaceful", "easy", "normal", "hard"], width=180
+            self.dynamic_frame,
+            values=["peaceful", "easy", "normal", "hard"],
+            width=180,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            button_color="#333333",
         )
         self.diff_menu.set("normal")
 
         self.mc_mode_label = ctk.CTkLabel(
             self.dynamic_frame,
-            text="Modo de juego:",
-            font=("Segoe UI", 13, "bold"),
-            text_color="#DCE4EE",
+            text="Modo de juego",
+            font=("Segoe UI", 12, "bold"),
+            text_color=NV_STYLE["text_primary"],
         )
         self.mode_menu = ctk.CTkOptionMenu(
-            self.dynamic_frame, values=["survival", "creative", "adventure"], width=180
+            self.dynamic_frame,
+            values=["survival", "creative", "adventure"],
+            width=180,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            button_color="#333333",
         )
         self.mode_menu.set("survival")
 
         self.online_switch = ctk.CTkSwitch(
             self.dynamic_frame,
-            text="Solo cuentas Premium (online-mode)",
-            text_color="#DCE4EE",
+            text="Verificar cuentas oficiales (online-mode)",
+            font=("Segoe UI", 13),
+            text_color=NV_STYLE["text_primary"],
         )
         self.online_switch.select()
 
         self.steam_pass_label = ctk.CTkLabel(
             self.dynamic_frame,
-            text="Contraseña del servidor / Admin (mín. 5 caracteres):",
-            font=("Segoe UI", 13, "bold"),
-            text_color="#DCE4EE",
+            text="Contraseña del servidor / Admin (mín. 5 caracteres)",
+            font=("Segoe UI", 12, "bold"),
+            text_color=NV_STYLE["text_primary"],
         )
         self.steam_pass_entry = ctk.CTkEntry(
-            self.dynamic_frame, width=320, placeholder_text="Ej. clave123"
+            self.dynamic_frame,
+            width=320,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            border_color=NV_STYLE["border_subtle"],
+            placeholder_text="Ej. clave123",
         )
 
-        # Botones inferiores
+        # ---------------- BOTONES DE ACCIÓN FINALES ----------------
         self.create_btn = ctk.CTkButton(
             self,
-            text="Descargar, Configurar y Ejecutar",
-            height=48,
-            corner_radius=10,
-            fg_color="#2E7D32",
-            hover_color="#1B5E20",
+            text="DESCARGAR, CONFIGURAR Y EJECUTAR",
+            height=44,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color="#4C9A2A",
+            hover_color="#3B7A20",
             text_color="#FFFFFF",
-            font=("Segoe UI", 15, "bold"),
+            font=("Segoe UI", 13, "bold"),
             command=self._start_creation,
         )
-        self.create_btn.pack(padx=20, pady=(5, 10), fill="x")
+        self.create_btn.pack(padx=20, pady=(4, 8), fill="x")
 
         ctk.CTkButton(
             self,
             text="Abrir Carpeta del Servidor",
-            height=36,
-            fg_color="#2B2D42",
-            hover_color="#3A3D5B",
-            text_color="#FFFFFF",
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color=NV_STYLE["border_subtle"],
+            text_color=NV_STYLE["text_primary"],
+            font=("Segoe UI", 12),
             command=self.open_target_folder,
-        ).pack(padx=20, pady=(0, 15), fill="x")
+        ).pack(padx=20, pady=(0, 16), fill="x")
 
     # ---------------- ZEROTIER ----------------
 
@@ -430,7 +576,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             "2. Presiona el botón azul 'Create A Network'.\n"
             "3. Entra a la red creada y copia el 'Network ID' (16 caracteres).\n"
             "4. (Opcional) En 'Account → API Access Tokens' crea un token para que KiraNet acepte a tus amigos automáticamente.\n\n"
-            "Pega esos datos en KiraNet y presiona 'Instalar / Conectar ZeroTier'.",
+            "Pega esos datos en KiraNet y presiona 'Conectar ZeroTier y Asignar IP Virtual'.",
         )
 
     def _connect_zerotier_host(self):
@@ -439,7 +585,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         if not net_id:
             messagebox.showwarning(
                 "Falta Network ID",
-                "Pega el Network ID de 16 caracteres de ZeroTier (o presiona 'Crear Cuenta / Red' arriba).",
+                "Pega el Network ID de 16 caracteres de ZeroTier (o presiona 'Crear Red Gratis en ZeroTier').",
             )
             return
 
@@ -462,7 +608,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     0,
                     lambda: self.connect_zt_btn.configure(
                         state="normal",
-                        text="⚡ Instalar / Conectar ZeroTier y Asignar IP al Servidor",
+                        text="Conectar ZeroTier y Asignar IP Virtual",
                     ),
                 )
 
@@ -584,44 +730,50 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self._current_theme_game = selected_game
 
         theme = GAME_THEMES.get(selected_game, GAME_THEMES["Minecraft (PaperMC)"])
-        primary, hover, accent = theme["primary"], theme["hover"], theme["accent"]
-        card_tint, border = theme["card_tint"], theme["border"]
+        primary, hover, accent, border = (
+            theme["primary"],
+            theme["hover"],
+            theme["accent"],
+            theme["border"],
+        )
 
+        # Encabezados de sección en mayúsculas (estilo NVIDIA Broadcast)
+        self.hero_badge_lbl.configure(text_color=accent)
+        self.sec_saved_lbl.configure(text_color=accent)
+        self.sec_game_lbl.configure(text_color=accent)
+        self.net_title_lbl.configure(text_color=accent)
+        self.sec_rules_lbl.configure(text_color=accent)
+        self.ram_value_lbl.configure(text_color=accent)
+
+        # Botones principales y selectores con estilo plano
         self.game_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
-        self.version_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
-        self.diff_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
-        self.mode_menu.configure(fg_color=primary, button_color=hover, button_hover_color=primary)
-        self.browse_btn.configure(fg_color=primary, hover_color=hover)
+        self.launch_saved_btn.configure(fg_color=primary, hover_color=hover)
         self.create_btn.configure(fg_color=primary, hover_color=hover)
 
-        self.ram_slider.configure(progress_color=accent, button_color=primary, button_hover_color=accent)
+        self.ram_slider.configure(progress_color=accent, button_color="#F2F2F2", button_hover_color=accent)
         self.online_switch.configure(progress_color=primary)
 
-        self.icon_box.configure(fg_color=card_tint, border_color=border)
+        self.icon_box.configure(border_color=border)
         self.game_icon_label.configure(text_color=accent)
-        self.net_frame.configure(fg_color=card_tint, border_color=border)
-        self.net_title_lbl.configure(text_color=accent)
-        self.dynamic_frame.configure(border_color=border)
-        self.on_theme_changed(border)
+        self.on_theme_changed(selected_game, border)
 
     def _update_game_icon(self, selected_game: str):
         icon_path = GAME_ICONS.get(selected_game)
         if icon_path and icon_path.exists():
             try:
-                tk_img = tk.PhotoImage(file=str(icon_path))
-                if tk_img.width() > 80:
-                    factor = max(1, tk_img.width() // 68)
-                    tk_img = tk_img.subsample(factor, factor)
-                self.game_icon_label.configure(image=tk_img, text="")
-                self.game_icon_label.image = tk_img
-                return
+                with Image.open(icon_path) as img:
+                    ctk_icon = ctk.CTkImage(
+                        light_image=img.copy(), dark_image=img.copy(), size=(46, 46)
+                    )
+                    self.game_icon_label.configure(image=ctk_icon, text="")
+                    return
             except Exception as e:
                 self.on_log(f"[AVISO] No se pudo cargar el ícono {icon_path.name}: {e}")
 
         short_tag = selected_game.split()[0][:2].upper()
-        accent = GAME_THEMES.get(selected_game, {}).get("accent", "#4CC9F0")
+        accent = GAME_THEMES.get(selected_game, {}).get("accent", "#76B900")
         self.game_icon_label.configure(
-            image="", text=short_tag, font=("Segoe UI", 22, "bold"), text_color=accent
+            image=None, text=short_tag, font=("Segoe UI", 20, "bold"), text_color=accent
         )
 
     def _detect_local_ip(self):
@@ -649,7 +801,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         os.startfile(path)
 
     def _update_ram_label(self, value):
-        self.ram_label.configure(text=f"5. Memoria RAM asignada: {int(value)} GB")
+        self.ram_value_lbl.configure(text=f"{int(value)} GB")
 
     def _on_game_change(self, selected_game: str):
         self._custom_dir_selected = False
@@ -665,14 +817,14 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.port_entry.insert(0, DEFAULT_PORTS.get(selected_game, "25565"))
 
         if selected_game == "Minecraft (PaperMC)":
-            self.mc_diff_label.grid(row=0, column=0, padx=15, pady=(12, 2), sticky="w")
-            self.diff_menu.grid(row=1, column=0, padx=15, pady=(0, 12), sticky="w")
-            self.mc_mode_label.grid(row=0, column=1, padx=15, pady=(12, 2), sticky="w")
-            self.mode_menu.grid(row=1, column=1, padx=15, pady=(0, 12), sticky="w")
-            self.online_switch.grid(row=2, column=0, columnspan=2, padx=15, pady=(4, 14), sticky="w")
+            self.mc_diff_label.grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
+            self.diff_menu.grid(row=1, column=0, padx=14, pady=(0, 10), sticky="w")
+            self.mc_mode_label.grid(row=0, column=1, padx=14, pady=(10, 2), sticky="w")
+            self.mode_menu.grid(row=1, column=1, padx=14, pady=(0, 10), sticky="w")
+            self.online_switch.grid(row=2, column=0, columnspan=2, padx=14, pady=(4, 12), sticky="w")
         else:
-            self.steam_pass_label.pack(anchor="w", padx=15, pady=(12, 4))
-            self.steam_pass_entry.pack(anchor="w", padx=15, pady=(0, 14))
+            self.steam_pass_label.pack(anchor="w", padx=14, pady=(10, 4))
+            self.steam_pass_entry.pack(anchor="w", padx=14, pady=(0, 12))
 
         self._load_versions_async(selected_game)
 
@@ -704,7 +856,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         net_id = self.zt_net_entry.get().strip()
         api_token = self.zt_token_entry.get().strip()
 
-        self.create_btn.configure(state="disabled", text="Descargando y configurando...")
+        self.create_btn.configure(state="disabled", text="DESCARGANDO Y CONFIGURANDO...")
         self.on_log("\n" + "=" * 60)
         self.on_log(f"Iniciando creación de servidor: {selected_game} -> {target_dir}")
 
@@ -763,7 +915,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 self.after(
                     0,
                     lambda: self.create_btn.configure(
-                        state="normal", text="Descargar, Configurar y Ejecutar"
+                        state="normal", text="DESCARGAR, CONFIGURAR Y EJECUTAR"
                     ),
                 )
 
@@ -784,7 +936,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 self.after(
                     0,
                     lambda: self.create_btn.configure(
-                        state="normal", text="Descargar, Configurar y Ejecutar"
+                        state="normal", text="DESCARGAR, CONFIGURAR Y EJECUTAR"
                     ),
                 )
                 self.after(0, lambda: messagebox.showerror("Error", str(e)))

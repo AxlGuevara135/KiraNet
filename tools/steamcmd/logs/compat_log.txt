@@ -1,0 +1,40 @@
+
+
+[2026-11-21 19:13:06] Client version: 1794537082
+[2026-11-21 19:13:06] Disabling compatibility layer.
+
+
+[2026-11-21 19:13:17] Client version: 1794537082
+[2026-11-21 19:13:17] Disabling compatibility layer.
+
+
+[2026-11-21 21:24:32] Client version: 1794537082
+[2026-11-21 21:24:32] Disabling compatibility layer.
+
+
+[2026-11-21 21:32:20] Client version: 1794537082
+[2026-11-21 21:32:20] Disabling compatibility layer.
+
+
+[2026-11-21 21:36:06] Client version: 1794537082
+[2026-11-21 21:36:06] Disabling compatibility layer.
+
+
+[2026-11-21 21:38:46] Client version: 1794537082
+[2026-11-21 21:38:46] Disabling compatibility layer.
+
+
+[2026-11-21 21:51:46] Client version: 1794537082
+[2026-11-21 21:51:46] Disabling compatibility layer.
+
+
+[2026-11-21 21:52:22] Client version: 1794537082
+[2026-11-21 21:52:22] Disabling compatibility layer.
+
+
+[2026-11-21 22:04:22] Client version: 1794537082
+[2026-11-21 22:04:22] Disabling compatibility layer.
+
+
+[2026-11-21 22:15:57] Client version: 1794537082
+[2026-11-21 22:15:57] Disabling compatibility layer.

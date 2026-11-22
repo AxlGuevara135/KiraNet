@@ -1,0 +1,196 @@
+
+
+[2026-11-21 19:13:06] Client version: 1794537082
+[2026-11-21 19:13:06] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 19:13:06] ThreadedReadFromDisk: failed to open file: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 19:13:06] CAppInfoCacheReadFromDiskThread took 0 milliseconds to initialize
+[2026-11-21 19:13:09] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 19:13:10] Change number 0->41347375, apps: 0/0, packages: 0/0
+[2026-11-21 19:13:10] Requesting 1 apps, 1 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 19:13:11] Downloaded 1 apps via HTTP, 15 KB (3 KB compressed)
+[2026-11-21 19:13:11] Requesting 0 apps, 1 packages (full data, 1024 prev attempts, expected 17 KB)
+[2026-11-21 19:13:11] UpdatesJob: finished OK, apps updated 1 (15 KB), packages updated 1 (17 KB)
+[2026-11-21 19:13:11] Requesting 736 apps, 0 packages (meta data, 1024 prev attempts, expected 34 KB)
+[2026-11-21 19:13:13] Requested 90 app access tokens, 23 received, 67 denied
+[2026-11-21 19:13:13] Updated SHAs with 23 new access tokens
+[2026-11-21 19:13:14] Downloaded 662 apps via HTTP, 4989 KB (1344 KB compressed)
+[2026-11-21 19:13:14] Requesting 82 apps, 0 packages (full data, 1024 prev attempts, expected 66 KB)
+[2026-11-21 19:13:15] UpdatesJob: finished OK, apps updated 744 (5103 KB), packages updated 0 (0 KB)
+[2026-11-21 19:13:15] UpdatesJob: apps still needs updates, run again
+[2026-11-21 19:13:15] Requesting 51 apps, 0 packages (meta data, 1024 prev attempts, expected 2 KB)
+[2026-11-21 19:13:15] RequestAppInfoUpdate: AppIDs 380870
+[2026-11-21 19:13:16] Requested 51 app access tokens, 0 received, 51 denied
+[2026-11-21 19:13:16] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 19:13:16] UpdatesJob: apps still needs updates, run again
+[2026-11-21 19:13:16] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 19:13:16] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 19:13:16] UpdatesJob: apps still needs updates, run again
+[2026-11-21 19:13:16] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 19:13:16] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (737 apps, 2480 KB) in 90 ms
+
+
+[2026-11-21 19:13:17] Client version: 1794537082
+[2026-11-21 19:13:17] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 19:13:17] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 19:13:17] ThreadedReadFromDisk: apps updated: 737
+[2026-11-21 19:13:17] CAppInfoCacheReadFromDiskThread took 48 milliseconds to initialize
+[2026-11-21 19:13:19] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 19:13:19] Change number 41347375->41347377, apps: 0/1, packages: 0/1
+[2026-11-21 19:13:19] Requesting 68 apps, 0 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 19:13:20] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 19:13:20] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 19:13:20] RequestAppInfoUpdate: AppIDs 380870
+[2026-11-21 19:13:20] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 19:13:20] Downloaded 1 apps via HTTP, 5 KB (1 KB compressed)
+[2026-11-21 19:13:20] UpdatesJob: finished OK, apps updated 1 (5 KB), packages updated 0 (0 KB)
+[2026-11-21 19:13:25] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 19:13:25] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (738 apps, 2482 KB) in 93 ms
+
+
+[2026-11-21 21:24:32] Client version: 1794537082
+[2026-11-21 21:24:32] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:24:32] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 21:24:32] ThreadedReadFromDisk: apps updated: 738
+[2026-11-21 21:24:32] CAppInfoCacheReadFromDiskThread took 37 milliseconds to initialize
+[2026-11-21 21:24:33] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 21:24:34] Packages changed: force all
+[2026-11-21 21:24:34] Apps changed: 258550=41349063,17520=41348699,346330=41348512,
+[2026-11-21 21:24:34] Change number 41347377->41349073, apps: 3/1158, packages: 0/0
+[2026-11-21 21:24:34] Requesting 71 apps, 1 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 21:24:34] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 21:24:34] Downloaded 2 apps via HTTP, 21 KB (5 KB compressed)
+[2026-11-21 21:24:34] UpdatesJob: finished OK, apps updated 2 (21 KB), packages updated 0 (0 KB)
+[2026-11-21 21:24:34] RequestAppInfoUpdate: AppIDs 380870
+[2026-11-21 21:24:35] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:24:35] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 21:24:39] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:24:39] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (738 apps, 2482 KB) in 34 ms
+
+
+[2026-11-21 21:32:20] Client version: 1794537082
+[2026-11-21 21:32:20] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:32:20] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 21:32:20] ThreadedReadFromDisk: apps updated: 738
+[2026-11-21 21:32:20] CAppInfoCacheReadFromDiskThread took 32 milliseconds to initialize
+[2026-11-21 21:32:22] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 21:32:22] Packages changed: force all
+[2026-11-21 21:32:22] Change number 41349073->41349150, apps: 0/63, packages: 0/0
+[2026-11-21 21:32:22] Requesting 68 apps, 1 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 21:32:22] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 21:32:22] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 21:32:22] RequestAppInfoUpdate: AppIDs 896660
+[2026-11-21 21:32:22] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:32:23] Downloaded 1 apps via HTTP, 5 KB (1 KB compressed)
+[2026-11-21 21:32:23] UpdatesJob: finished OK, apps updated 1 (5 KB), packages updated 0 (0 KB)
+[2026-11-21 21:32:28] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:32:28] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (739 apps, 2485 KB) in 26 ms
+
+
+[2026-11-21 21:36:06] Client version: 1794537082
+[2026-11-21 21:36:06] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:36:06] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 21:36:06] ThreadedReadFromDisk: apps updated: 739
+[2026-11-21 21:36:06] CAppInfoCacheReadFromDiskThread took 29 milliseconds to initialize
+[2026-11-21 21:36:08] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 21:36:08] Packages changed: force all
+[2026-11-21 21:36:08] Change number 41349150->41349196, apps: 0/37, packages: 0/0
+[2026-11-21 21:36:08] Requesting 68 apps, 1 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 21:36:08] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 21:36:08] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 21:36:08] RequestAppInfoUpdate: AppIDs 105600
+[2026-11-21 21:36:08] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:36:09] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+
+
+[2026-11-21 21:38:46] Client version: 1794537082
+[2026-11-21 21:38:46] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:38:46] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 21:38:46] ThreadedReadFromDisk: apps updated: 739
+[2026-11-21 21:38:46] CAppInfoCacheReadFromDiskThread took 25 milliseconds to initialize
+[2026-11-21 21:38:47] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 21:38:47] Change number 41349196->41349232, apps: 0/33, packages: 0/3
+[2026-11-21 21:38:48] Requesting 68 apps, 0 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 21:38:48] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 21:38:48] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 21:38:48] RequestAppInfoUpdate: AppIDs 105600
+[2026-11-21 21:38:48] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:38:48] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+
+
+[2026-11-21 21:51:46] Client version: 1794537082
+[2026-11-21 21:51:46] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:51:46] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 21:51:46] ThreadedReadFromDisk: apps updated: 739
+[2026-11-21 21:51:46] CAppInfoCacheReadFromDiskThread took 24 milliseconds to initialize
+[2026-11-21 21:51:48] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 21:51:48] Packages changed: force all
+[2026-11-21 21:51:48] Apps changed: 1164850=41349269,
+[2026-11-21 21:51:48] Change number 41349232->41349400, apps: 1/208, packages: 0/0
+[2026-11-21 21:51:48] Requesting 69 apps, 1 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 21:51:48] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 21:51:49] Downloaded 1 apps via HTTP, 6 KB (1 KB compressed)
+[2026-11-21 21:51:49] UpdatesJob: finished OK, apps updated 1 (6 KB), packages updated 0 (0 KB)
+[2026-11-21 21:51:49] RequestAppInfoUpdate: AppIDs 105600
+[2026-11-21 21:51:49] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:51:49] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 21:51:51] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:51:51] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (739 apps, 2485 KB) in 66 ms
+
+
+[2026-11-21 21:52:22] Client version: 1794537082
+[2026-11-21 21:52:22] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:52:22] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 21:52:22] ThreadedReadFromDisk: apps updated: 739
+[2026-11-21 21:52:22] CAppInfoCacheReadFromDiskThread took 27 milliseconds to initialize
+[2026-11-21 21:52:24] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 21:52:24] Change number 41349400->41349413, apps: 0/12, packages: 0/0
+[2026-11-21 21:52:24] Requesting 68 apps, 0 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 21:52:25] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 21:52:25] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 21:52:25] RequestAppInfoUpdate: AppIDs 294420
+[2026-11-21 21:52:25] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:52:25] Downloaded 1 apps via HTTP, 9 KB (2 KB compressed)
+[2026-11-21 21:52:25] UpdatesJob: finished OK, apps updated 1 (9 KB), packages updated 0 (0 KB)
+[2026-11-21 21:52:25] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 21:52:26] Downloaded 1 apps via HTTP, 8 KB (2 KB compressed)
+[2026-11-21 21:52:26] UpdatesJob: finished OK, apps updated 1 (8 KB), packages updated 0 (0 KB)
+[2026-11-21 21:52:31] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 21:52:31] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (741 apps, 2494 KB) in 60 ms
+
+
+[2026-11-21 22:04:22] Client version: 1794537082
+[2026-11-21 22:04:22] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 22:04:22] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 22:04:22] ThreadedReadFromDisk: apps updated: 741
+[2026-11-21 22:04:22] CAppInfoCacheReadFromDiskThread took 33 milliseconds to initialize
+[2026-11-21 22:04:24] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 22:04:25] Packages changed: force all
+[2026-11-21 22:04:25] Change number 41349413->41349576, apps: 0/128, packages: 0/0
+[2026-11-21 22:04:25] Requesting 68 apps, 1 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 22:04:25] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 22:04:25] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 22:04:25] RequestAppInfoUpdate: AppIDs 222860
+[2026-11-21 22:04:25] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 22:04:26] Downloaded 1 apps via HTTP, 2 KB (0 KB compressed)
+[2026-11-21 22:04:26] UpdatesJob: finished OK, apps updated 1 (2 KB), packages updated 0 (0 KB)
+[2026-11-21 22:04:31] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 22:04:31] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (742 apps, 2495 KB) in 27 ms
+
+
+[2026-11-21 22:15:57] Client version: 1794537082
+[2026-11-21 22:15:57] ThreadedReadFromDisk: loading appinfo cache from: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 22:15:57] ThreadedReadFromDisk: header version: 0x7564429
+[2026-11-21 22:15:57] ThreadedReadFromDisk: apps updated: 742
+[2026-11-21 22:15:57] CAppInfoCacheReadFromDiskThread took 32 milliseconds to initialize
+[2026-11-21 22:15:59] RequestAppInfoUpdate: AppIDs 7
+[2026-11-21 22:16:00] Packages changed: force all
+[2026-11-21 22:16:00] Change number 41349576->41349724, apps: 0/106, packages: 0/0
+[2026-11-21 22:16:00] Requesting 68 apps, 1 packages (meta data, 1024 prev attempts, expected 3 KB)
+[2026-11-21 22:16:00] Requested 67 app access tokens, 0 received, 67 denied
+[2026-11-21 22:16:00] UpdatesJob: finished OK, apps updated 0 (0 KB), packages updated 0 (0 KB)
+[2026-11-21 22:16:00] RequestAppInfoUpdate: AppIDs 343050
+[2026-11-21 22:16:00] Requesting 1 apps, 0 packages (meta data, 1024 prev attempts, expected 0 KB)
+[2026-11-21 22:16:01] Downloaded 1 apps via HTTP, 5 KB (1 KB compressed)
+[2026-11-21 22:16:01] UpdatesJob: finished OK, apps updated 1 (5 KB), packages updated 0 (0 KB)
+[2026-11-21 22:16:06] ThreadedWriteToDisk: writing appinfo cache to: C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf
+[2026-11-21 22:16:06] App cache write succeeded C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd/appcache/appinfo.vdf (743 apps, 2498 KB) in 32 ms

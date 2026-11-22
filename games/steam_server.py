@@ -1,10 +1,14 @@
 import os
 import shlex
 import subprocess
+import threading
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Callable
+
+DEFAULT_SERVER_PASSWORD = "KiraNet123!"
 
 STEAM_GAMES = {
     "Project Zomboid": {
@@ -55,9 +59,28 @@ class SteamGameServer:
         self.steamcmd_dir = (project_root / "tools" / "steamcmd").resolve()
         self.steamcmd_exe = self.steamcmd_dir / "steamcmd.exe"
         self.process: subprocess.Popen | None = None
+        self.default_password: str = DEFAULT_SERVER_PASSWORD
 
     def get_available_versions(self) -> list[str]:
         return ["public (Última Estable)", "beta"]
+
+    def _resolve_password(self, config: dict | None = None) -> str:
+        raw = ""
+        if isinstance(config, dict) and "password" in config:
+            raw = str(config.get("password") or "").strip()
+        if not raw:
+            ini_file = Path.home() / "Zomboid" / "Server" / "kiranet.ini"
+            if self.game_name == "Project Zomboid" and ini_file.exists():
+                for line in ini_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.startswith("Password="):
+                        val = line.split("=", 1)[1].strip()
+                        if val:
+                            raw = val
+                        break
+        if not raw:
+            raw = self.default_password or DEFAULT_SERVER_PASSWORD
+        self.default_password = raw
+        return raw
 
     def _ensure_steamcmd(self):
         if self.steamcmd_exe.exists():
@@ -82,7 +105,7 @@ class SteamGameServer:
         self.server_dir.mkdir(parents=True, exist_ok=True)
 
         app_id = game_info["app_id"]
-        cmd = [
+        base_cmd = [
             str(self.steamcmd_exe),
             "+force_install_dir",
             str(self.server_dir),
@@ -92,29 +115,64 @@ class SteamGameServer:
             app_id,
         ]
         if "beta" in version.lower():
-            cmd.extend(["-beta", "beta"])
-        cmd.extend(["validate", "+quit"])
+            base_cmd.extend(["-beta", "beta"])
+        base_cmd.extend(["validate", "+quit"])
 
-        self.log(f"[STEAMCMD] Descargando/actualizando {self.game_name} (AppID {app_id})...")
-        process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-        )
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            self.log(
+                f"[STEAMCMD] Descargando/actualizando {self.game_name} (AppID {app_id}) "
+                f"[Intento {attempt}/{max_attempts}]..."
+            )
+            process = subprocess.Popen(
+                base_cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
 
-        if process.stdout:
-            for line in process.stdout:
-                clean = line.strip()
-                if clean:
-                    self.log(f"  {clean}")
+            saw_retryable_issue = False
+            if process.stdout:
+                for line in process.stdout:
+                    clean = line.strip()
+                    if clean:
+                        self.log(f"  {clean}")
+                        lower = clean.lower()
+                        if (
+                            "missing configuration" in lower
+                            or "downloading update" in lower
+                            or "bajando actualización" in lower
+                            or "actualización completa, iniciando steamcmd" in lower
+                            or "timed out" in lower
+                            or "bailing" in lower
+                        ):
+                            saw_retryable_issue = True
 
-        exit_code = process.wait()
-        if exit_code not in (0, 7):
-            raise RuntimeError(f"SteamCMD finalizó con código de error {exit_code}.")
+            exit_code = process.wait()
+            if exit_code not in (0, 7):
+                raise RuntimeError(f"SteamCMD finalizó con código de error {exit_code}.")
+
+            has_exe = any(
+                (self.server_dir / candidate).exists()
+                for candidate in game_info.get("exe_candidates", [])
+            )
+            if has_exe:
+                break
+
+            if attempt < max_attempts and saw_retryable_issue:
+                self.log(
+                    "[STEAMCMD] SteamCMD se actualizó, faltaba configuración o agotó el tiempo de espera; "
+                    "reintentando descarga del servidor..."
+                )
+                continue
+
+            raise RuntimeError(
+                f"SteamCMD terminó sin descargar los archivos esperados de {self.game_name} "
+                f"en {self.server_dir}. Revisa tu conexión o el estado de los servidores de Steam."
+            )
 
         self.log(f"[STEAMCMD] Archivos de {self.game_name} verificados en {self.server_dir}")
 
@@ -124,9 +182,12 @@ class SteamGameServer:
         motd = config.get("motd", "Servidor KiraNet")
         port = int(config.get("port", 2456))
         max_players = int(config.get("max_players", 10))
-        password = config.get("password", "")
+        password = self._resolve_password(config)
         server_ip = config.get("server_ip", "0.0.0.0")
         start_bat = self.server_dir / "start.bat"
+
+        if not str(config.get("password") or "").strip():
+            self.log(f"[CONFIG] Sin contraseña indicada; se asignó por defecto: '{password}'")
 
         if self.game_name == "Project Zomboid":
             ini_dir = Path.home() / "Zomboid" / "Server"
@@ -143,14 +204,13 @@ class SteamGameServer:
                 f"Open=true\n",
                 encoding="utf-8",
             )
-            admin_pass = str(password).strip() if str(password).strip() else "KiraNetAdmin123"
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
                 'if exist "StartServer64.bat" (\n'
-                f'    call "%~dp0StartServer64.bat" -servername kiranet -adminpassword "{admin_pass}"\n'
+                f'    call "%~dp0StartServer64.bat" -servername kiranet -adminpassword "{password}"\n'
                 ') else if exist "ProjectZomboidServer64.exe" (\n'
-                f'    "%~dp0ProjectZomboidServer64.exe" -servername kiranet -adminpassword "{admin_pass}"\n'
+                f'    "%~dp0ProjectZomboidServer64.exe" -servername kiranet -adminpassword "{password}"\n'
                 ") else (\n"
                 "    echo No se encontro StartServer64.bat en %~dp0\n"
                 "    exit /b 1\n"
@@ -159,9 +219,7 @@ class SteamGameServer:
             )
 
         elif self.game_name == "Valheim":
-            safe_pass = password if len(password) >= 5 else "kiranet123"
-            if len(password) < 5:
-                self.log("[AVISO VALHEIM] La contraseña debe tener mín. 5 caracteres. Se usó 'kiranet123'.")
+            safe_pass = password if len(password) >= 5 else DEFAULT_SERVER_PASSWORD
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
@@ -282,6 +340,24 @@ class SteamGameServer:
             f"No se encontró el ejecutable del servidor para {self.game_name} en {self.server_dir}"
         )
 
+    def _feed_pz_admin_password(self, proc: subprocess.Popen, admin_pass: str):
+        """Envía la contraseña de admin por stdin si Project Zomboid la solicita en primer arranque."""
+        if not proc.stdin:
+            return
+        try:
+            deadline = time.monotonic() + 45.0
+            sent = False
+            while proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(1.0)
+                if not sent and time.monotonic() > (deadline - 37.0):
+                    proc.stdin.write(f"{admin_pass}\n{admin_pass}\n")
+                    proc.stdin.flush()
+                    sent = True
+                    self.log("[PZ] Contraseña de administrador enviada automáticamente por consola.")
+                    break
+        except Exception:
+            pass
+
     def start_server(self, config: dict | None = None, **kwargs) -> subprocess.Popen:
         """Inicia el servidor dedicado usando start.bat o el ejecutable detectado."""
         cmd = self.get_launch_command()
@@ -292,11 +368,14 @@ class SteamGameServer:
         if os.name == "nt":
             creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
 
+        is_pz = self.game_name == "Project Zomboid"
+        stdin_mode = subprocess.PIPE if is_pz else subprocess.DEVNULL
+
         self.log(f"[STEAMCMD] Ejecutando: {' '.join(cmd)}")
         proc = subprocess.Popen(
             cmd,
             cwd=str(self.server_dir),
-            stdin=subprocess.DEVNULL,
+            stdin=stdin_mode,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -306,4 +385,13 @@ class SteamGameServer:
             creationflags=creation_flags,
         )
         self.process = proc
+
+        if is_pz:
+            admin_pass = self._resolve_password(config)
+            threading.Thread(
+                target=self._feed_pz_admin_password,
+                args=(proc, admin_pass),
+                daemon=True,
+            ).start()
+
         return proc

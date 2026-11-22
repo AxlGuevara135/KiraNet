@@ -550,3 +550,44 @@
 [2026-11-21 22:18:24] [Logged On, 4, 3] [a:1:3678163208] LogOff()
 [2026-11-21 22:18:24] [Logging Off, 4, 3] [a:1:3678163208] AsyncDisconnect( bDontWaitOnTCPShutdown: true )
 [2026-11-21 22:18:24] [Logging Off, 0, 3] [a:1:3678163208] Log session ended
+
+
+[2026-11-21 22:31:31] Client version: 1794537082
+[2026-11-21 22:31:31] Log session started
+[2026-11-21 22:31:31] [Logged Off, 0, 0] [U:1:0] CCMInterface::SetSteamID( [U:1:0] )
+[2026-11-21 22:31:31] IPv6 HTTP connectivity test (ipv6check-http.steamserver.net / 0.0.0.0:80 (0.0.0.0:80)) - TIMEOUT
+[2026-11-21 22:31:31] IPv6 UDP connectivity test (ipv6check-udp.steamserver.net) - FAILED, no addresses resolved
+[2026-11-21 22:31:31] Clearing in-memory token - 1 (OK): SetLoginInformation
+[2026-11-21 22:31:31] [Logged Off, 0, 0] [a:1:0] CCMInterface::SetSteamID( [a:1:0] )
+[2026-11-21 22:31:31] [Logged Off, 0, 0] [a:1:0] CCMInterface::SetSteamID( [a:1:0] )
+[2026-11-21 22:31:31] [Logged Off, 4, 0] [a:1:0] EConnect called - scheduling connection for 50ms from now
+[2026-11-21 22:31:31] [Logged Off, 4, 0] [a:1:0] LogOn() called; not connected yet, scheduling connection. Schedule init returned 22
+[2026-11-21 22:31:31] [Logged Off, 4, 0] [a:1:0] EConnect called - scheduling connection for 50ms from now
+[2026-11-21 22:31:31] [Logged Off, 4, 0] [a:1:0] EConnect called - scheduling connection for 50ms from now
+[2026-11-21 22:31:31] [Logged Off, 4, 0] [a:1:0] EConnect called - scheduling connection for 50ms from now
+[2026-11-21 22:31:31] CCMInterface::YieldingConnect -- calling ISteamDirectory/GetCMListForConnect/?cellid=139&qoslevel=3
+[2026-11-21 22:31:32] GetCMListForConnect -- got 13 Netfilter CMs and 91 WebSocket CMs
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'atl3' count: 4
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'iad1' count: 4
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'dfw2' count: 5
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'ord1' count: 6
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'sea1' count: 4
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'lax1' count: 5
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'lhr1' count: 8
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'par1' count: 31
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'ams1' count: 5
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'fra1' count: 15
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'fra2' count: 12
+[2026-11-21 22:31:32] GetCMListForConnect -- DC 'mad1' count: 5
+[2026-11-21 22:31:32] [Connecting, 4, 0] [a:1:0] CM Directory list says 87% of connections should be websockets, we rolled 88 - using UDP as default.
+[2026-11-21 22:31:32] [Connecting, 4, 2] [a:1:0] Connect() starting connection (eNetQOSLevelHigh, 162.254.194.36:27017, UDP)
+[2026-11-21 22:31:32] [Connecting, 4, 2] [a:1:0] ConnectionCompleted() (162.254.192.90:27017, UDP) local address (0.0.0.0:54713)
+[2026-11-21 22:31:32] [Connecting, 4, 2] [a:1:0] Client thinks it can connect via: UDP - yes, TCP - yes, WebSocket:443 - yes, WebSocket:Non443 - yes
+[2026-11-21 22:31:32] [Connected, 4, 2] [a:1:0] Logging on [a:1:0]
+[2026-11-21 22:31:32] [Logging On, 4, 2] [a:1:0] RecvMsgClientLogOnResponse() : [a:1:1656325186] 'OK'
+[2026-11-21 22:31:32] Connectivity test: result=Connected (since 0.0s ago), prev=Unknown, in progress=0
+[2026-11-21 22:31:32] [Logged On, 4, 2] [a:1:1656325186] RecvMsgClientLogOnResponse() : processing complete
+[2026-11-21 22:31:35] [Logged On, 4, 2] [a:1:1656325186] ResetVoiceRecording() (was recording: 0) (last get voice time: 1795321895 seconds ago)
+[2026-11-21 22:31:35] [Logged On, 4, 2] [a:1:1656325186] LogOff()
+[2026-11-21 22:31:35] [Logging Off, 4, 2] [a:1:1656325186] AsyncDisconnect( bDontWaitOnTCPShutdown: true )
+[2026-11-21 22:31:35] [Logging Off, 0, 2] [a:1:1656325186] Log session ended

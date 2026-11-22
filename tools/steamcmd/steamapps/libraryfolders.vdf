@@ -6,15 +6,10 @@
 		"label"		""
 		"contentid"		"5579840498156493807"
 		"totalsize"		"510996246528"
-		"update_clean_bytes_tally"		"2148164940"
-		"time_last_update_verified"		"1795321087"
+		"update_clean_bytes_tally"		"0"
+		"time_last_update_verified"		"0"
 		"apps"
 		{
-			"105600"		"0"
-			"222860"		"9710287462"
-			"228980"		"0"
-			"294420"		"17896545174"
-			"343050"		"0"
 		}
 	}
 }

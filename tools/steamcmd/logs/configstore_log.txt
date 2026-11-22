@@ -183,3 +183,13 @@
 [2026-11-21 22:17:03] Flushed store 'install' to 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf'
 [2026-11-21 22:17:33] Flushed store 'install' to 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf'
 [2026-11-21 22:18:03] Flushed store 'install' to 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf'
+
+
+[2026-11-21 22:31:31] Client version: 1794537082
+[2026-11-21 22:31:31] Loaded store 'install' from 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf' successfully
+[2026-11-21 22:31:31] Loaded store 'install' from 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf' successfully
+[2026-11-21 22:31:31] Loaded store 'install' from 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf' successfully
+[2026-11-21 22:31:31] Loaded store 'install' from 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf' successfully
+[2026-11-21 22:31:32] Loaded store 'install' from 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\config\config.vdf' successfully
+[2026-11-21 22:31:32] Loaded store 'userlocal' from 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\userdata\anonymous\config\localconfig.vdf' successfully
+[2026-11-21 22:31:33] Flushed store 'userlocal' to 'C:\Users\JackWolf\Documents\GameServerManager\tools\steamcmd\userdata\anonymous\config\localconfig.vdf'

@@ -640,3 +640,31 @@
 [2026-11-21 22:18:24] HTTP/2 (SteamCache,444) - cache13-atl3.steamcontent.com (162.254.199.139:443 / 162.254.199.139:443, host: cache13-atl3.steamcontent.com): Closing connection
 [2026-11-21 22:18:24] HTTP/2 (CDN,11) - steampipe.akamaized.net (23.53.35.15:443 / 23.53.35.15:443, host: steampipe.akamaized.net): Closing connection
 [2026-11-21 22:18:24] HTTPS (CDN,31) - fastly.cdn.steampipe.steamcontent.com (199.232.95.82:443 / 199.232.95.82:443, host: fastly.cdn.steampipe.steamcontent.com): Closing connection
+
+
+[2026-11-21 22:31:32] Client version: 1794537082
+[2026-11-21 22:31:32] Loaded 0 apps from install folder "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet\steamapps\appmanifest_*.acf".
+[2026-11-21 22:31:32] Triggered async write of Steam library folders configuration (1 libraries).
+[2026-11-21 22:31:33] AppID 105600 state changed : Update Required,
+[2026-11-21 22:31:33] AppID 105600 scheduler update : Priority First, not played for 0 seconds, update disabled for 0 seconds
+[2026-11-21 22:31:33] AppID 105600 state changed : Update Required,Update Queued,
+[2026-11-21 22:31:33] AppID 105600 scheduler update : Priority First, not played for 0 seconds, update disabled for 0 seconds
+[2026-11-21 22:31:33] AppID 105600 state changed : Update Required,Update Queued,Update Running,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,Reconfiguring,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,Verifying Installed,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,
+[2026-11-21 22:31:33] AppID 105600 has no changes, 0 active:  0 target: 
+[2026-11-21 22:31:33] AppID 105600 state changed : Update Required,Update Queued,Update Running,Update Started,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,Staging,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,Committing,
+[2026-11-21 22:31:33] AppID 105600 starting commit from "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet\steamapps\downloading\105600" to "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet" : 0 updated, 0 moved, 0 deleted files
+[2026-11-21 22:31:33] AppID 105600 state changed : Fully Installed,Update Queued,Update Running,
+[2026-11-21 22:31:33] AppID 105600 finished update, 0 mounted depots (BuildID 24893155) : 
+[2026-11-21 22:31:33] AppID 105600 App update changed : Running Update,
+[2026-11-21 22:31:33] AppID 105600 App update changed : None
+[2026-11-21 22:31:33] AppID 105600 state changed : Fully Installed,Update Queued,
+[2026-11-21 22:31:33] AppID 105600 state changed : Fully Installed,
+[2026-11-21 22:31:33] AppID 105600 scheduler finished : removed from schedule (result No Error, state 0xc) 

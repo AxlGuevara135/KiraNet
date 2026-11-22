@@ -55,3 +55,8 @@
 [2026-11-21 22:15:59] [AppID 222860] Loaded workshop items in "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet\steamapps\workshop" (0 installed, 0 needed)
 [2026-11-21 22:15:59] [AppID 105600] Loaded workshop items in "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet\steamapps\workshop" (0 installed, 0 needed)
 [2026-11-21 22:16:01] [AppID 343050] Loaded workshop items in "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet\steamapps\workshop" (0 installed, 0 needed)
+
+
+[2026-11-21 22:31:32] Client version: 1794537082
+[2026-11-21 22:31:32] Loading workshop items for 0 installed apps for user [a:1:1656325186]:
+[2026-11-21 22:31:33] [AppID 105600] Loaded workshop items in "c:\users\jackwolf\documents\gameservermanager\test_servers\otros\servidor_kiranet\steamapps\workshop" (0 installed, 0 needed)

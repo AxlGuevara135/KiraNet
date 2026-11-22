@@ -8,6 +8,10 @@ GAME_SLUGS = {
     "Minecraft (PaperMC)": "minecraft",
     "Project Zomboid": "project_zomboid",
     "Valheim": "valheim",
+    "Terraria": "terraria",
+    "7 Days to Die": "7_days_to_die",
+    "Left 4 Dead 2": "left_4_dead_2",
+    "Don't Starve Together": "dont_starve_together",
 }
 
 
@@ -23,8 +27,13 @@ class ServerStore:
         clean = re.sub(r"\s+", "_", clean)
         return clean or "Mi_Servidor"
 
+    @staticmethod
+    def _slugify_game_name(game_name: str) -> str:
+        slug = re.sub(r"[^a-zA-Z0-9]+", "_", str(game_name).strip().lower()).strip("_")
+        return slug or "servidor_juego"
+
     def build_default_path(self, game_name: str, server_name: str) -> str:
-        game_slug = GAME_SLUGS.get(game_name, "otros")
+        game_slug = GAME_SLUGS.get(game_name) or self._slugify_game_name(game_name)
         folder = self.sanitize_folder_name(server_name)
         return f"{self.root_dir.as_posix()}/{game_slug}/{folder}"
 
@@ -70,6 +79,8 @@ class ServerStore:
                         game_name = "Project Zomboid"
                     elif (srv_dir / "start_valheim_custom.bat").exists():
                         game_name = "Valheim"
+                    elif (srv_dir / "TerrariaServer.exe").exists():
+                        game_name = "Terraria"
 
                 if game_name:
                     label = f"[{game_name.split()[0]}] {server_title} ({srv_dir.name})"

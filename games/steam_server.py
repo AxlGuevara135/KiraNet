@@ -1,8 +1,11 @@
 import os
+import re
 import shlex
+import shutil
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -10,10 +13,20 @@ from typing import Callable
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
 
+GAME_FOLDER_SLUGS = {
+    "Project Zomboid": "project_zomboid",
+    "Minecraft (PaperMC)": "minecraft",
+    "Valheim": "valheim",
+    "Terraria": "terraria",
+    "7 Days to Die": "7_days_to_die",
+    "Left 4 Dead 2": "left_4_dead_2",
+    "Don't Starve Together": "dont_starve_together",
+}
+
 STEAM_GAMES = {
     "Project Zomboid": {
         "app_id": "380870",
-        "exe_candidates": ["StartServer64.bat"],
+        "exe_candidates": ["StartServer64.bat", "ProjectZomboidServer64.exe"],
     },
     "Valheim": {
         "app_id": "896660",
@@ -21,7 +34,11 @@ STEAM_GAMES = {
     },
     "Terraria": {
         "app_id": "105600",
-        "exe_candidates": ["TerrariaServer.exe"],
+        "exe_candidates": [
+            "TerrariaServer.exe",
+            "Windows/TerrariaServer.exe",
+            "DedicatedServer/TerrariaServer.exe",
+        ],
     },
     "7 Days to Die": {
         "app_id": "294420",
@@ -41,8 +58,23 @@ STEAM_GAMES = {
 }
 
 
+def get_game_folder_name(game_name: str) -> str:
+    """Devuelve el nombre de carpeta limpio y específico para cada juego (nunca 'otros')."""
+    if game_name in GAME_FOLDER_SLUGS:
+        return GAME_FOLDER_SLUGS[game_name]
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", str(game_name).strip().lower()).strip("_")
+    return slug or "servidor_juego"
+
+
+def build_server_path(base_servers_dir: str | Path, game_name: str, server_name: str) -> Path:
+    """Construye la ruta: <base>/<carpeta_del_juego>/<nombre_del_servidor>."""
+    game_folder = get_game_folder_name(game_name)
+    safe_server = re.sub(r'[\\/:*?"<>|]+', "_", str(server_name).strip()) or "Servidor_KiraNet"
+    return (Path(base_servers_dir) / game_folder / safe_server).resolve()
+
+
 class SteamGameServer:
-    """Gestor de descarga, configuración y ejecución de servidores dedicados vía SteamCMD."""
+    """Gestor de descarga, configuración y ejecución de servidores dedicados vía SteamCMD y paquetes oficiales."""
 
     STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 
@@ -62,7 +94,26 @@ class SteamGameServer:
         self.default_password: str = DEFAULT_SERVER_PASSWORD
 
     def get_available_versions(self) -> list[str]:
+        if self.game_name == "Terraria":
+            return ["public (Oficial terraria.org)"]
         return ["public (Última Estable)", "beta"]
+
+    def _find_game_executable(self) -> Path | None:
+        game_info = STEAM_GAMES.get(self.game_name, {})
+        for rel_exe in game_info.get("exe_candidates", []):
+            candidate = (self.server_dir / rel_exe).resolve()
+            if candidate.exists():
+                return candidate
+
+        for rel_exe in game_info.get("exe_candidates", []):
+            exe_name = Path(rel_exe).name
+            if not exe_name:
+                continue
+            for match in self.server_dir.rglob(exe_name):
+                if match.is_file():
+                    return match.resolve()
+
+        return None
 
     def _resolve_password(self, config: dict | None = None) -> str:
         raw = ""
@@ -96,10 +147,122 @@ class SteamGameServer:
         zip_path.unlink(missing_ok=True)
         self.log("[STEAMCMD] SteamCMD listo.")
 
+    def _find_terraria_zip_urls(self) -> list[str]:
+        """Busca enlaces de descarga del servidor dedicado de Terraria desde terraria.org."""
+        urls: list[str] = []
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            )
+        }
+
+        for page_url in ("https://terraria.org/", "https://terraria.org/server"):
+            try:
+                req = urllib.request.Request(page_url, headers=headers)
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    html = resp.read().decode("utf-8", errors="replace")
+
+                found = re.findall(
+                    r'https?://terraria\.org/[^\s"\'<>]*terraria-server[^\s"\'<>]*\.zip|/[^\s"\'<>]*terraria-server[^\s"\'<>]*\.zip',
+                    html,
+                    flags=re.IGNORECASE,
+                )
+                for match in found:
+                    full_url = match if match.startswith("http") else f"https://terraria.org{match}"
+                    if full_url not in urls:
+                        urls.append(full_url)
+            except Exception:
+                continue
+
+        # Candidatos conocidos del endpoint oficial de descarga de PC Dedicated Server
+        for build_code in ("1458", "1457", "1456", "1455", "1450", "1449"):
+            candidate = f"https://terraria.org/api/download/pc-dedicated-server/terraria-server-{build_code}.zip"
+            if candidate not in urls:
+                urls.append(candidate)
+
+        return urls
+
+    def _download_terraria_official(self):
+        """Descarga y extrae el servidor dedicado oficial de Windows desde terraria.org."""
+        self.server_dir.mkdir(parents=True, exist_ok=True)
+
+        if self._find_game_executable() is not None:
+            self.log("[TERRARIA] TerrariaServer.exe ya existe en la carpeta del servidor.")
+            return
+
+        self.log("[TERRARIA] Buscando paquete oficial PC Dedicated Server en terraria.org...")
+        candidate_urls = self._find_terraria_zip_urls()
+
+        zip_path = self.server_dir / "terraria-server.zip"
+        extract_dir = self.server_dir / "_tmp_terraria_extract"
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            )
+        }
+
+        downloaded_url = None
+        for url in candidate_urls:
+            try:
+                self.log(f"[TERRARIA] Probando descarga: {url}...")
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    content_type = (resp.headers.get("Content-Type") or "").lower()
+                    if "text/html" in content_type:
+                        continue
+                    with open(zip_path, "wb") as out_f:
+                        shutil.copyfileobj(resp, out_f)
+
+                if zip_path.exists() and zip_path.stat().st_size > 100_000 and zipfile.is_zipfile(zip_path):
+                    downloaded_url = url
+                    break
+                zip_path.unlink(missing_ok=True)
+            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError):
+                zip_path.unlink(missing_ok=True)
+                continue
+
+        if not downloaded_url or not zip_path.exists():
+            raise RuntimeError(
+                "No se pudo descargar el paquete oficial de Terraria automáticamente desde terraria.org. "
+                "Descarga el ZIP 'PC Dedicated Server' desde https://terraria.org y copia TerrariaServer.exe "
+                f"a {self.server_dir}."
+            )
+
+        self.log(f"[TERRARIA] Paquete descargado desde {downloaded_url}. Extrayendo archivos...")
+        if extract_dir.exists():
+            shutil.rmtree(extract_dir, ignore_errors=True)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(extract_dir)
+
+        win_exe = next(extract_dir.rglob("TerrariaServer.exe"), None)
+        if not win_exe:
+            zip_path.unlink(missing_ok=True)
+            shutil.rmtree(extract_dir, ignore_errors=True)
+            raise RuntimeError("El archivo ZIP descargado no contiene TerrariaServer.exe.")
+
+        for item in win_exe.parent.iterdir():
+            dest = self.server_dir / item.name
+            if item.is_dir():
+                if dest.exists():
+                    shutil.rmtree(dest, ignore_errors=True)
+                shutil.copytree(item, dest)
+            else:
+                shutil.copy2(item, dest)
+
+        zip_path.unlink(missing_ok=True)
+        shutil.rmtree(extract_dir, ignore_errors=True)
+        self.log(f"[TERRARIA LISTO] Servidor dedicado instalado en {self.server_dir}")
+
     def download_server(self, version: str = "public (Última Estable)"):
         game_info = STEAM_GAMES.get(self.game_name)
         if not game_info:
             raise ValueError(f"Juego no soportado en SteamCMD: {self.game_name}")
+
+        if self.game_name == "Terraria":
+            self._download_terraria_official()
+            return
 
         self._ensure_steamcmd()
         self.server_dir.mkdir(parents=True, exist_ok=True)
@@ -155,11 +318,9 @@ class SteamGameServer:
             if exit_code not in (0, 7):
                 raise RuntimeError(f"SteamCMD finalizó con código de error {exit_code}.")
 
-            has_exe = any(
-                (self.server_dir / candidate).exists()
-                for candidate in game_info.get("exe_candidates", [])
-            )
-            if has_exe:
+            found_exe = self._find_game_executable()
+            if found_exe is not None:
+                self.log(f"[STEAMCMD] Ejecutable detectado en: {found_exe}")
                 break
 
             if attempt < max_attempts and saw_retryable_issue:
@@ -169,9 +330,11 @@ class SteamGameServer:
                 )
                 continue
 
+            existing_items = [p.name for p in self.server_dir.iterdir()] if self.server_dir.exists() else []
             raise RuntimeError(
                 f"SteamCMD terminó sin descargar los archivos esperados de {self.game_name} "
-                f"en {self.server_dir}. Revisa tu conexión o el estado de los servidores de Steam."
+                f"en {self.server_dir} (contenido actual: {existing_items}). "
+                f"Revisa tu conexión o si el AppID {app_id} requiere cuenta con el juego en Steam."
             )
 
         self.log(f"[STEAMCMD] Archivos de {self.game_name} verificados en {self.server_dir}")
@@ -244,10 +407,12 @@ class SteamGameServer:
                 f"upnp=0\n",
                 encoding="utf-8",
             )
+            found_terraria = self._find_game_executable()
+            exe_target = str(found_terraria) if found_terraria else "%~dp0TerrariaServer.exe"
             start_bat.write_text(
                 "@echo off\n"
-                'cd /d "%~dp0"\n'
-                '"%~dp0TerrariaServer.exe" -config "%~dp0serverconfig.txt"\n',
+                f'cd /d "{found_terraria.parent if found_terraria else self.server_dir}"\n'
+                f'"{exe_target}" -config "{cfg_file}"\n',
                 encoding="utf-8",
             )
 
@@ -330,11 +495,9 @@ class SteamGameServer:
         if start_bat.exists():
             return ["cmd.exe", "/c", str(start_bat)]
 
-        game_info = STEAM_GAMES.get(self.game_name, {})
-        for rel_exe in game_info.get("exe_candidates", []):
-            candidate = self.server_dir / rel_exe
-            if candidate.exists():
-                return [str(candidate)]
+        found_exe = self._find_game_executable()
+        if found_exe is not None:
+            return [str(found_exe)]
 
         raise FileNotFoundError(
             f"No se encontró el ejecutable del servidor para {self.game_name} en {self.server_dir}"

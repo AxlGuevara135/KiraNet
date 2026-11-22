@@ -1,4 +1,5 @@
 import os
+import shlex
 import subprocess
 import urllib.request
 import zipfile
@@ -37,7 +38,7 @@ STEAM_GAMES = {
 
 
 class SteamGameServer:
-    """Gestor de descarga y configuración de servidores dedicados vía SteamCMD."""
+    """Gestor de descarga, configuración y ejecución de servidores dedicados vía SteamCMD."""
 
     STEAMCMD_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
 
@@ -50,8 +51,10 @@ class SteamGameServer:
         self.server_dir = Path(server_dir).resolve()
         self.game_name = game_name
         self.log = log_callback
-        self.steamcmd_dir = Path("steamcmd").resolve()
+        project_root = Path(__file__).resolve().parent.parent
+        self.steamcmd_dir = (project_root / "tools" / "steamcmd").resolve()
         self.steamcmd_exe = self.steamcmd_dir / "steamcmd.exe"
+        self.process: subprocess.Popen | None = None
 
     def get_available_versions(self) -> list[str]:
         return ["public (Última Estable)", "beta"]
@@ -140,8 +143,18 @@ class SteamGameServer:
                 f"Open=true\n",
                 encoding="utf-8",
             )
+            admin_pass = str(password).strip() if str(password).strip() else "KiraNetAdmin123"
             start_bat.write_text(
-                '@echo off\ncall StartServer64.bat -servername kiranet\npause\n',
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                'if exist "StartServer64.bat" (\n'
+                f'    call "%~dp0StartServer64.bat" -servername kiranet -adminpassword "{admin_pass}"\n'
+                ') else if exist "ProjectZomboidServer64.exe" (\n'
+                f'    "%~dp0ProjectZomboidServer64.exe" -servername kiranet -adminpassword "{admin_pass}"\n'
+                ") else (\n"
+                "    echo No se encontro StartServer64.bat en %~dp0\n"
+                "    exit /b 1\n"
+                ")\n",
                 encoding="utf-8",
             )
 
@@ -151,9 +164,9 @@ class SteamGameServer:
                 self.log("[AVISO VALHEIM] La contraseña debe tener mín. 5 caracteres. Se usó 'kiranet123'.")
             start_bat.write_text(
                 "@echo off\n"
+                'cd /d "%~dp0"\n'
                 "set SteamAppId=892970\n"
-                f'valheim_server.exe -nographics -batchmode -name "{motd}" -port {port} -world "KiraNetWorld" -password "{safe_pass}" -public 0\n'
-                "pause\n",
+                f'"%~dp0valheim_server.exe" -nographics -batchmode -name "{motd}" -port {port} -world "KiraNetWorld" -password "{safe_pass}" -public 0\n',
                 encoding="utf-8",
             )
 
@@ -174,7 +187,9 @@ class SteamGameServer:
                 encoding="utf-8",
             )
             start_bat.write_text(
-                "@echo off\nTerrariaServer.exe -config serverconfig.txt\npause\n",
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                '"%~dp0TerrariaServer.exe" -config "%~dp0serverconfig.txt"\n',
                 encoding="utf-8",
             )
 
@@ -193,7 +208,9 @@ class SteamGameServer:
                 encoding="utf-8",
             )
             start_bat.write_text(
-                "@echo off\n7DaysToDieServer.exe -logfile output_log.txt -quit -batchmode -nographics -configfile=kiranet_serverconfig.xml -dedicated\npause\n",
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                '"%~dp07DaysToDieServer.exe" -logfile "%~dp0output_log.txt" -quit -batchmode -nographics -configfile="%~dp0kiranet_serverconfig.xml" -dedicated\n',
                 encoding="utf-8",
             )
 
@@ -209,7 +226,9 @@ class SteamGameServer:
             )
             ip_flag = f"-ip {server_ip} " if server_ip and server_ip != "0.0.0.0" else ""
             start_bat.write_text(
-                f"@echo off\nsrcds.exe -console -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\npause\n",
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0srcds.exe" -console -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
                 encoding="utf-8",
             )
 
@@ -240,7 +259,9 @@ class SteamGameServer:
                 token_path.write_text("PEGA_AQUI_TU_CLUSTER_TOKEN_DE_KLEI", encoding="utf-8")
 
             start_bat.write_text(
-                '@echo off\ncd /d "%~dp0bin64"\ndontstarve_dedicated_server_nullrenderer_x64.exe -persistent_storage_root "%~dp0" -conf_dir . -cluster KiraNetCluster -shard Master\npause\n',
+                "@echo off\n"
+                'cd /d "%~dp0bin64"\n'
+                '"%~dp0bin64\\dontstarve_dedicated_server_nullrenderer_x64.exe" -persistent_storage_root "%~dp0" -conf_dir . -cluster KiraNetCluster -shard Master\n',
                 encoding="utf-8",
             )
 
@@ -260,3 +281,29 @@ class SteamGameServer:
         raise FileNotFoundError(
             f"No se encontró el ejecutable del servidor para {self.game_name} en {self.server_dir}"
         )
+
+    def start_server(self, config: dict | None = None, **kwargs) -> subprocess.Popen:
+        """Inicia el servidor dedicado usando start.bat o el ejecutable detectado."""
+        cmd = self.get_launch_command()
+        if isinstance(cmd, str):
+            cmd = shlex.split(cmd, posix=False)
+
+        creation_flags = 0
+        if os.name == "nt":
+            creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+
+        self.log(f"[STEAMCMD] Ejecutando: {' '.join(cmd)}")
+        proc = subprocess.Popen(
+            cmd,
+            cwd=str(self.server_dir),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            creationflags=creation_flags,
+        )
+        self.process = proc
+        return proc

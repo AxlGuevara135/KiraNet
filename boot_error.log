@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\JackWolf\Documents\GameServerManager\main.py", line 55, in <module>
+    from ui.app_window import GameServerApp
+  File "C:\Users\JackWolf\Documents\GameServerManager\ui\app_window.py", line 9, in <module>
+    from ui.panels.config_panel import ConfigPanel
+  File "C:\Users\JackWolf\Documents\GameServerManager\ui\panels\config_panel.py", line 13, in <module>
+    from games.minecraft_paper import MinecraftPaperServer
+  File "C:\Users\JackWolf\Documents\GameServerManager\games\minecraft_paper.py", line 9, in <module>
+    from utils.java_manager import JavaManager  # Ajusta si tu archivo tiene otro nombre
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ImportError: cannot import name 'JavaManager' from 'utils.java_manager' (C:\Users\JackWolf\Documents\GameServerManager\utils\java_manager.py). Did you mean: 'java_manager'?

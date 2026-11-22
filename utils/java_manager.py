@@ -1,149 +1,195 @@
+import importlib
+import json
 import os
-import re
+import shlex
 import shutil
 import subprocess
-import zipfile
+import urllib.request
 from pathlib import Path
-import requests
+from typing import Callable
 
 
-class JavaRuntimeManager:
-    """Gestiona la detección y descarga automática (portable) de Java según la versión de Minecraft."""
+class MinecraftPaperServer:
+    """Gestor de descarga, configuración y ejecución de servidores Minecraft (PaperMC)."""
 
-    ADOPTIUM_API = "https://api.adoptium.net/v3/binary/latest/{major}/ga/windows/x64/jre/hotspot/normal/eclipse"
-    RUNTIME_ROOT = Path(__file__).resolve().parent.parent / "runtime"
+    PAPER_API_BASE = "https://api.papermc.io/v2/projects/paper"
 
-    @staticmethod
-    def get_required_java_major(mc_version: str) -> int:
-        """Determina la versión mayor de Java requerida según la versión de Minecraft."""
-        parts = [int(x) for x in re.findall(r"\d+", mc_version)]
-        if len(parts) < 2:
-            return 21
+    def __init__(
+        self,
+        server_dir: str,
+        log_callback: Callable[[str], None] = print,
+    ):
+        self.server_dir = Path(server_dir).resolve()
+        self.log = log_callback
+        self.version = ""
 
-        minor = parts[1]
-        patch = parts[2] if len(parts) > 2 else 0
+    def _is_legacy_version(self, version: str) -> bool:
+        clean_ver = str(version).strip()
+        legacy_prefixes = ("1.7", "1.8", "1.9", "1.10", "1.11", "1.12")
+        return any(clean_ver.startswith(prefix) for prefix in legacy_prefixes)
 
-        if minor >= 21 or (minor == 20 and patch >= 5):
-            return 21
-        if minor >= 17:
-            return 17
-        return 8
+    def _get_gui_flag(self, version: str) -> str:
+        return "--nojline" if self._is_legacy_version(version) else "--nogui"
 
-    @staticmethod
-    def _get_java_major_from_exe(java_exe: Path) -> int | None:
-        """Ejecuta 'java -version' para verificar exactamente qué versión mayor es un binario."""
+    def _resolve_java_executable(self, version: str) -> str:
+        """Intenta usar utils.java_manager si expone alguna función, o detecta java en el sistema."""
         try:
-            res = subprocess.run(
-                [str(java_exe), "-version"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-            output = res.stderr + res.stdout
-            match = re.search(r'version\s+"(\d+)(?:\.(\d+))?', output)
-            if match:
-                first = int(match.group(1))
-                second = int(match.group(2) or 0)
-                return second if first == 1 else first
+            jm = importlib.import_module("utils.java_manager")
+            for fn_name in (
+                "get_java_for_minecraft",
+                "get_java_path",
+                "find_java",
+                "resolve_java",
+            ):
+                fn = getattr(jm, fn_name, None)
+                if callable(fn):
+                    try:
+                        res = fn(version, self.log)
+                    except TypeError:
+                        try:
+                            res = fn(version)
+                        except TypeError:
+                            res = fn()
+                    if res and Path(str(res)).exists():
+                        return str(res)
         except Exception:
-            return None
-        return None
+            pass
 
-    @classmethod
-    def find_existing_java(cls, required_major: int) -> Path | None:
-        """Busca un java.exe compatible primero en runtime/ local y luego en el sistema."""
-        candidates: list[Path] = []
+        env_java = os.environ.get("JAVA_HOME")
+        if env_java:
+            candidate = Path(env_java) / "bin" / "java.exe"
+            if candidate.exists():
+                return str(candidate)
 
-        # 1. Carpeta portable de KiraNet (runtime/java-21, runtime/java-17, runtime/java-8)
-        local_dir = cls.RUNTIME_ROOT / f"java-{required_major}"
-        if local_dir.exists():
-            candidates.extend(local_dir.rglob("bin/java.exe"))
+        which_java = shutil.which("java")
+        if which_java:
+            return which_java
 
-        # 2. Java en el PATH del sistema
-        in_path = shutil.which("java")
-        if in_path:
-            candidates.append(Path(in_path))
+        if os.name == "nt":
+            try:
+                out = subprocess.check_output(
+                    ["where.exe", "java"],
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+                for line in out.splitlines():
+                    p = line.strip()
+                    if p and Path(p).exists():
+                        return p
+            except Exception:
+                pass
 
-        # 3. Instalaciones estándar de Windows
-        search_roots = [
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Java",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Eclipse Adoptium",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Microsoft",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "BellSoft",
-            Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Zulu",
-            Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Java",
-        ]
-        for root in search_roots:
-            if root.exists():
-                candidates.extend(root.rglob("bin/java.exe"))
+        return "java"
 
-        seen = set()
-        for exe in candidates:
-            resolved = exe.resolve()
-            if resolved in seen or not resolved.exists():
+    def get_available_versions(self) -> list[str]:
+        req = urllib.request.Request(
+            self.PAPER_API_BASE,
+            headers={"User-Agent": "KiraNet-ServerManager/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            versions = data.get("versions", [])
+            return list(reversed(versions))
+
+    def download_server(self, version: str):
+        self.version = version
+        self.server_dir.mkdir(parents=True, exist_ok=True)
+        headers = {"User-Agent": "KiraNet-ServerManager/1.0"}
+
+        builds_url = f"{self.PAPER_API_BASE}/versions/{version}/builds"
+        req_builds = urllib.request.Request(builds_url, headers=headers)
+        with urllib.request.urlopen(req_builds, timeout=15) as resp:
+            builds_data = json.loads(resp.read().decode("utf-8"))
+
+        builds = builds_data.get("builds", [])
+        if not builds:
+            raise RuntimeError(f"No se encontraron compilaciones de PaperMC para {version}.")
+
+        latest_build = builds[-1]
+        build_num = latest_build["build"]
+        download_name = latest_build["downloads"]["application"]["name"]
+
+        jar_url = (
+            f"{self.PAPER_API_BASE}/versions/{version}/builds/{build_num}/downloads/{download_name}"
+        )
+        target_jar = self.server_dir / "server.jar"
+
+        self.log(f"Descargando {download_name}...")
+        req_jar = urllib.request.Request(jar_url, headers=headers)
+        with urllib.request.urlopen(req_jar, timeout=60) as resp, open(target_jar, "wb") as out_file:
+            shutil.copyfileobj(resp, out_file)
+
+    def apply_config(self, config: dict):
+        self.server_dir.mkdir(parents=True, exist_ok=True)
+
+        version = str(config.get("version") or self.version or "")
+        self.version = version
+        ram_gb = int(config.get("ram_gb", 4))
+        ram_args = str(config.get("ram_args") or f"-Xms{ram_gb}G -Xmx{ram_gb}G").strip()
+        gui_flag = self._get_gui_flag(version)
+        java_exe = self._resolve_java_executable(version)
+
+        (self.server_dir / "eula.txt").write_text("eula=true\n", encoding="utf-8")
+
+        props_path = self.server_dir / "server.properties"
+        existing_lines = (
+            props_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if props_path.exists()
+            else []
+        )
+
+        desired_props = {
+            "motd": str(config.get("motd", "Servidor KiraNet")),
+            "server-ip": str(config.get("server_ip", "0.0.0.0")),
+            "server-port": str(config.get("port", 25565)),
+            "max-players": str(config.get("max_players", 10)),
+            "difficulty": str(config.get("difficulty", "normal")),
+            "gamemode": str(config.get("gamemode", "survival")),
+            "online-mode": "true" if config.get("online_mode", True) else "false",
+        }
+
+        updated_keys = set()
+        new_lines = []
+        for line in existing_lines:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                new_lines.append(line)
                 continue
-            seen.add(resolved)
+            key = stripped.split("=", 1)[0].strip()
+            if key in desired_props:
+                new_lines.append(f"{key}={desired_props[key]}")
+                updated_keys.add(key)
+            else:
+                new_lines.append(line)
 
-            if cls._get_java_major_from_exe(resolved) == required_major:
-                return resolved
+        for key, val in desired_props.items():
+            if key not in updated_keys:
+                new_lines.append(f"{key}={val}")
 
-        return None
+        props_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
-    @classmethod
-    def ensure_java_for_minecraft(cls, mc_version: str, log_callback=None) -> str:
-        """Garantiza que exista el Java correcto para mc_version y devuelve su ruta entre comillas."""
-        def log(msg: str):
-            if log_callback:
-                log_callback(msg)
+        java_cmd = f'"{java_exe}"' if " " in java_exe else java_exe
+        (self.server_dir / "start.bat").write_text(
+            f"@echo off\n{java_cmd} {ram_args} -jar server.jar {gui_flag}\npause\n",
+            encoding="utf-8",
+        )
 
-        required_major = cls.get_required_java_major(mc_version)
-        log(f"[JAVA] Minecraft {mc_version} requiere Java {required_major}. Verificando instalación...")
+    def get_launch_command(self) -> list[str]:
+        jar_file = self.server_dir / "server.jar"
+        if not jar_file.exists():
+            raise FileNotFoundError(f"No se encontró server.jar en {self.server_dir}")
 
-        existing = cls.find_existing_java(required_major)
-        if existing:
-            log(f"[JAVA] Java {required_major} detectado en: {existing}")
-            return f'"{existing}"'
+        start_bat = self.server_dir / "start.bat"
+        if start_bat.exists():
+            for line in start_bat.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "-jar" in line and "server.jar" in line:
+                    tokens = shlex.split(line, posix=False)
+                    cleaned = [t.strip('"') for t in tokens]
+                    idx = cleaned.index("server.jar")
+                    cleaned[idx] = str(jar_file)
+                    return cleaned
 
-        # Descarga automática desde Eclipse Adoptium si no se encontró
-        cls.RUNTIME_ROOT.mkdir(parents=True, exist_ok=True)
-        target_dir = cls.RUNTIME_ROOT / f"java-{required_major}"
-        zip_path = cls.RUNTIME_ROOT / f"temurin-jre-{required_major}.zip"
-        url = cls.ADOPTIUM_API.format(major=required_major)
-
-        log(f"[JAVA] No se encontró Java {required_major}. Descargando automáticamente desde Eclipse Adoptium...")
-        with requests.get(url, stream=True, timeout=60, allow_redirects=True) as r:
-            r.raise_for_status()
-            total = int(r.headers.get("content-length", 0))
-            downloaded = 0
-            last_pct = -1
-
-            with open(zip_path, "wb") as f:
-                for chunk in r.iter_content(chunk_size=65536):
-                    if not chunk:
-                        continue
-                    f.write(chunk)
-                    downloaded += len(chunk)
-                    if total > 0:
-                        pct = int((downloaded / total) * 100)
-                        if pct // 20 > last_pct // 20:
-                            last_pct = pct
-                            log(f"[JAVA] Descargando Java {required_major}: {pct}%")
-
-        log(f"[JAVA] Extrayendo Java {required_major} en {target_dir}...")
-        if target_dir.exists():
-            shutil.rmtree(target_dir)
-        target_dir.mkdir(parents=True, exist_ok=True)
-
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            zf.extractall(target_dir)
-
-        zip_path.unlink(missing_ok=True)
-
-        extracted_exes = list(target_dir.rglob("bin/java.exe"))
-        if not extracted_exes:
-            raise RuntimeError(f"No se encontró bin/java.exe tras extraer Java {required_major}.")
-
-        java_exe = extracted_exes[0].resolve()
-        log(f"[JAVA] Java {required_major} listo para usar en: {java_exe}")
-        return f'"{java_exe}"'
+        gui_flag = self._get_gui_flag(self.version)
+        return ["java", "-jar", str(jar_file), gui_flag]

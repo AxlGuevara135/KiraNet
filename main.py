@@ -1,7 +1,24 @@
 import ctypes
 import os
 import sys
+import traceback
 from pathlib import Path
+from tkinter import Tk, messagebox
+
+
+def _write_crash_log(err_text: str):
+    log_path = Path(__file__).resolve().parent / "boot_error.log"
+    try:
+        log_path.write_text(err_text, encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        root = Tk()
+        root.withdraw()
+        messagebox.showerror("Error al iniciar KiraNet", err_text[-1200:])
+        root.destroy()
+    except Exception:
+        pass
 
 
 def ensure_admin():
@@ -15,7 +32,6 @@ def ensure_admin():
 
     if not is_admin:
         exe_path = Path(sys.executable)
-        # Usar pythonw.exe si está disponible para evitar que se abra una ventana de consola
         if not getattr(sys, "frozen", False) and exe_path.name.lower() == "python.exe":
             pythonw = exe_path.with_name("pythonw.exe")
             if pythonw.exists():
@@ -35,7 +51,10 @@ def ensure_admin():
 
 if __name__ == "__main__":
     ensure_admin()
-    from ui.app_window import GameServerApp
+    try:
+        from ui.app_window import GameServerApp
 
-    app = GameServerApp()
-    app.mainloop()
+        app = GameServerApp()
+        app.mainloop()
+    except Exception:
+        _write_crash_log(traceback.format_exc())

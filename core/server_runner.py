@@ -17,24 +17,62 @@ from core.game_console import (
 class ServerRunner:
     """Controla el subproceso del servidor activo, lectura de logs, comandos y jugadores."""
 
+    _READY_PATTERNS = [
+        re.compile(r"\bDone \(\d+(?:\.\d+)?s\)! For help", re.IGNORECASE),      # Minecraft PaperMC
+        re.compile(r"Connection to Steam servers successful", re.IGNORECASE),  # Source / L4D2
+        re.compile(r"Server startup complete", re.IGNORECASE),               # 7 Days to Die
+        re.compile(r"SERVER STARTED", re.IGNORECASE),                        # Project Zomboid
+        re.compile(r"Listening on port", re.IGNORECASE),                     # Terraria / varios
+        re.compile(r"Game server connected", re.IGNORECASE),                 # Valheim
+        re.compile(r"Sim paused|Shard.*Started", re.IGNORECASE),             # Don't Starve Together
+    ]
+
+    _ERROR_KEYWORDS = (
+        "failed to bind to port",
+        "address already in use",
+        "cluster_token",
+        "invalid token",
+        "outofmemoryerror",
+        "exception",
+        "error:",
+        "fatal",
+    )
+
     def __init__(
         self,
         on_log: Callable[[str], None],
         on_players_change: Callable[[list[str]], None] | None = None,
-        on_stopped: Callable[[str, int], None] | None = None,
+        on_stopped: Callable[[str, int, str], None] | None = None,
+        on_progress: Callable[[float, str], None] | None = None,
+        on_server_ready: Callable[[str], None] | None = None,
     ):
         self.on_log = on_log
         self.on_players_change = on_players_change
         self.on_stopped = on_stopped
+        self.on_progress = on_progress
+        self.on_server_ready = on_server_ready
 
         self.process: subprocess.Popen | None = None
         self._command_sender: Callable[[str], str] | None = None
         self.active_info: dict = {}
         self.connected_players: set[str] = set()
 
+        self._stop_requested = False
+        self._ready_emitted = False
+        self._current_progress = 0.0
+        self._last_error_hint = ""
+        self._state_lock = threading.Lock()
+
     @property
     def is_running(self) -> bool:
         return self.process is not None and self.process.poll() is None
+
+    def _emit_progress(self, value: float, status: str):
+        clamped = max(0.0, min(1.0, float(value)))
+        with self._state_lock:
+            self._current_progress = clamped
+        if self.on_progress:
+            self.on_progress(clamped, status)
 
     def start(self, server, game_name: str, server_name: str, port: int, server_ip: str):
         """Arranca el servidor y lanza el hilo lector de salida estándar."""
@@ -50,8 +88,16 @@ class ServerRunner:
         self.connected_players.clear()
         self._notify_players()
 
+        with self._state_lock:
+            self._stop_requested = False
+            self._ready_emitted = False
+            self._last_error_hint = ""
+            self._current_progress = 0.0
+
         self.on_log(f"\n[INICIANDO] Arrancando servidor ({game_name} - {server_name})...")
+        self._emit_progress(0.15, f"Iniciando proceso de {game_name}...")
         self.process = server.start_server()
+        self._emit_progress(0.30, "Cargando servicios y mundo...")
 
         # Si el juego no usa stdin, los comandos pueden ir por RCON u otro canal.
         get_sender = getattr(server, "get_command_sender", None)
@@ -80,15 +126,56 @@ class ServerRunner:
             daemon=True,
         ).start()
 
+    def _inspect_line_progress(self, line: str):
+        lower = line.lower()
+        if any(err in lower for err in self._ERROR_KEYWORDS):
+            with self._state_lock:
+                self._last_error_hint = line.strip()
+
+        emit_ready = False
+        next_progress = None
+
+        with self._state_lock:
+            if not self._ready_emitted:
+                if any(pat.search(line) for pat in self._READY_PATTERNS):
+                    self._ready_emitted = True
+                    self._current_progress = 1.0
+                    emit_ready = True
+                    next_progress = (1.0, "Servidor cargado y listo.")
+                else:
+                    if self._current_progress < 0.85:
+                        self._current_progress = min(0.85, self._current_progress + 0.04)
+                        next_progress = (self._current_progress, "Cargando mundo y recursos...")
+
+        if next_progress is not None:
+            self._emit_progress(next_progress[0], next_progress[1])
+        if emit_ready and self.on_server_ready:
+            self.on_server_ready(self.active_info.get("name", "Servidor"))
+
+    def _explain_stop_reason(self, exit_code: int) -> str:
+        with self._state_lock:
+            requested = self._stop_requested
+            err_hint = self._last_error_hint
+
+        if requested:
+            return "Detenido manualmente desde KiraNet."
+        if err_hint:
+            return f"Se cerró tras un error en consola: {err_hint}"
+        if exit_code == 0:
+            return "El servidor finalizó su ejecución normalmente (código 0)."
+        if exit_code in (1, 137, 143, -1, -9, -15):
+            return f"El proceso terminó de forma inesperada o fue cerrado a la fuerza (código {exit_code})."
+        return f"El proceso del servidor finalizó con código {exit_code}."
+
     def _emit_line(self, line: str):
         clean = line.rstrip()
         if clean:
             self.on_log(clean)
             self._parse_player_events(clean)
+            self._inspect_line_progress(clean)
 
     def _tail_log_file(self, proc: subprocess.Popen, path: Path, stop: threading.Event):
         """Lee un archivo de log mientras crece, igual que 'tail -f'."""
-        # Espera a que el servidor cree el archivo (hasta 90 s).
         deadline = time.monotonic() + 90.0
         while not path.exists():
             if stop.is_set() or proc.poll() is not None or time.monotonic() > deadline:
@@ -105,7 +192,7 @@ class ServerRunner:
                         self._emit_line(line)
                         continue
                     if stop.is_set():
-                        return  # fin de archivo y el servidor ya terminó
+                        return
                     time.sleep(0.2)
         except OSError as e:
             self.on_log(f"[AVISO] No se pudo leer el log del servidor ({path.name}): {e}")
@@ -129,11 +216,13 @@ class ServerRunner:
                 stop_tail.set()
             if tail_thread is not None:
                 tail_thread.join(timeout=3.0)
+            reason = self._explain_stop_reason(code)
             self.connected_players.clear()
             self._notify_players()
-            self.on_log(f"\n[DETENIDO] El servidor ({server_name}) finalizó (código {code}).")
+            self._emit_progress(0.0, "Servidor detenido.")
+            self.on_log(f"\n[DETENIDO] El servidor ({server_name}) finalizó (código {code}). Motivo: {reason}")
             if self.on_stopped:
-                self.on_stopped(server_name, code)
+                self.on_stopped(server_name, code, reason)
 
     def send_command(self, command: str):
         """Envía un comando al servidor: por stdin, RCON o telnet según el juego."""
@@ -211,7 +300,11 @@ class ServerRunner:
         if not self.is_running or not self.process:
             return
 
+        with self._state_lock:
+            self._stop_requested = True
+
         self.on_log("\n[SISTEMA] Deteniendo servidor...")
+        self._emit_progress(0.25, "Deteniendo servidor...")
         threading.Thread(target=self._stop_worker, args=(self.process,), daemon=True).start()
 
     def _stop_worker(self, proc: subprocess.Popen):
@@ -229,7 +322,6 @@ class ServerRunner:
                     self._command_sender(stop_cmd)
                     sent = True
             except Exception:
-                # RCON/telnet suelen cortar la conexión al apagarse: es normal.
                 sent = sent or self._command_sender is not None
 
         if sent:
@@ -246,13 +338,12 @@ class ServerRunner:
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
 
-    # Patrones de entrada/salida de jugadores por juego (se prueban todos sobre cada línea).
     _JOIN_PATTERNS = [
-        re.compile(r":\s+([A-Za-z0-9_]{3,16})\s+joined the game"),  # Minecraft
-        re.compile(r"User\s+([^\s]+)\s+connected", re.IGNORECASE),  # Project Zomboid
-        re.compile(r"^(?:\[[^\]]*\]\s*)?(.+?) has joined\.\s*$"),  # Terraria
-        re.compile(r"Player '(.+?)' joined the game"),  # 7 Days to Die
-        re.compile(r'Client "(.+?)" connected'),  # Source (L4D2)
+        re.compile(r":\s+([A-Za-z0-9_]{3,16})\s+joined the game"),
+        re.compile(r"User\s+([^\s]+)\s+connected", re.IGNORECASE),
+        re.compile(r"^(?:\[[^\]]*\]\s*)?(.+?) has joined\.\s*$"),
+        re.compile(r"Player '(.+?)' joined the game"),
+        re.compile(r'Client "(.+?)" connected'),
     ]
     _LEFT_PATTERNS = [
         re.compile(r":\s+([A-Za-z0-9_]{3,16})\s+left the game"),

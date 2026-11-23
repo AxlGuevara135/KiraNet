@@ -5,6 +5,7 @@ from PIL import Image, ImageEnhance
 from core.server_runner import ServerRunner
 from core.server_store import ServerStore
 from ui.dialogs.join_dialog import JoinFriendDialog
+from ui.dialogs.status_modal import KiraNetAlertModal
 from ui.panels.active_panel import ActiveServerPanel
 from ui.panels.config_panel import ConfigPanel
 from ui.panels.console_widget import ConsolePanel
@@ -62,6 +63,7 @@ class GameServerApp(ctk.CTk):
             on_log=self.console_panel.log,
             on_players_change=self._on_players_updated,
             on_stopped=self._on_server_stopped,
+            on_progress=self.console_panel.set_progress,
         )
 
         self.config_panel = ConfigPanel(
@@ -71,6 +73,7 @@ class GameServerApp(ctk.CTk):
             on_log=self.console_panel.log,
             on_theme_changed=self._on_game_theme_changed,
             on_launch_requested=self._launch_server,
+            on_progress=self.console_panel.set_progress,
         )
         self.config_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
 
@@ -149,6 +152,7 @@ class GameServerApp(ctk.CTk):
         try:
             self.runner.start(server, game_name, server_name, port, server_ip)
         except Exception as e:
+            self.console_panel.set_progress(0.0, "Error al iniciar el servidor.")
             self.console_panel.log(f"[ERROR] No se pudo iniciar el servidor: {e}")
             messagebox.showerror("Error al iniciar", str(e))
             return
@@ -183,11 +187,21 @@ class GameServerApp(ctk.CTk):
         if self.active_panel is not None:
             self.after(0, lambda: self.active_panel.update_players(players))
 
-    def _on_server_stopped(self, _server_name: str, _exit_code: int):
+    def _on_server_stopped(self, server_name: str, exit_code: int, reason: str = ""):
         def restore_ui():
             self.console_panel.set_running_state(False)
             if self.active_panel is not None:
                 self.active_panel.grid_forget()
             self.config_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
+
+            detail = reason or f"El servidor finalizó con código {exit_code}."
+            KiraNetAlertModal(
+                self,
+                title="Servidor Detenido",
+                header_text=f"{server_name} detenido",
+                message=f"Motivo: {detail}\nCódigo de salida: {exit_code}",
+                accent_color="#EF4444",
+                badge_text="⏹ KIRANET SERVER STOP",
+            )
 
         self.after(0, restore_ui)

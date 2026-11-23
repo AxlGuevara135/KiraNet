@@ -4,7 +4,7 @@ import customtkinter as ctk
 
 
 class ConsolePanel(ctk.CTkFrame):
-    """Panel derecho de consola en vivo con cola por lotes y recorte de líneas."""
+    """Panel derecho de consola en vivo con cola por lotes, recorte de líneas y progreso."""
 
     def __init__(
         self,
@@ -24,6 +24,7 @@ class ConsolePanel(ctk.CTkFrame):
         self.on_stop_clicked = on_stop_clicked
         self._max_lines = max_lines
         self._log_queue: queue.Queue[str] = queue.Queue()
+        self._progress_queue: queue.Queue[tuple[float, str]] = queue.Queue()
 
         self.grid_rowconfigure(1, weight=1)
         self.grid_columnconfigure(0, weight=1)
@@ -70,7 +71,47 @@ class ConsolePanel(ctk.CTkFrame):
             corner_radius=8,
             wrap="word",
         )
-        self.console_box.grid(row=1, column=0, padx=20, pady=(0, 20), sticky="nsew")
+        self.console_box.grid(row=1, column=0, padx=20, pady=(0, 10), sticky="nsew")
+
+        # Barra de progreso inferior hasta que cargue el servidor por completo
+        progress_container = ctk.CTkFrame(
+            self,
+            fg_color="#1A1C22",
+            corner_radius=8,
+            border_width=1,
+            border_color="#333740",
+        )
+        progress_container.grid(row=2, column=0, padx=20, pady=(0, 18), sticky="ew")
+        progress_container.grid_columnconfigure(0, weight=1)
+
+        top_prog = ctk.CTkFrame(progress_container, fg_color="transparent")
+        top_prog.grid(row=0, column=0, padx=12, pady=(8, 4), sticky="ew")
+
+        self.progress_status_lbl = ctk.CTkLabel(
+            top_prog,
+            text="En espera de acción...",
+            font=("Segoe UI", 12, "bold"),
+            text_color="#E2E8F0",
+        )
+        self.progress_status_lbl.pack(side="left")
+
+        self.progress_pct_lbl = ctk.CTkLabel(
+            top_prog,
+            text="0%",
+            font=("Consolas", 12, "bold"),
+            text_color="#76B900",
+        )
+        self.progress_pct_lbl.pack(side="right")
+
+        self.progress_bar = ctk.CTkProgressBar(
+            progress_container,
+            height=10,
+            corner_radius=6,
+            fg_color="#0D0F14",
+            progress_color="#76B900",
+        )
+        self.progress_bar.set(0.0)
+        self.progress_bar.grid(row=1, column=0, padx=12, pady=(0, 10), sticky="ew")
 
         self.after(100, self._flush_queue)
 
@@ -83,6 +124,13 @@ class ConsolePanel(ctk.CTkFrame):
 
     def set_border_color(self, border_hex: str):
         self.configure(border_color=border_hex)
+        self.progress_bar.configure(progress_color=border_hex)
+        self.progress_pct_lbl.configure(text_color=border_hex)
+
+    def set_progress(self, value: float, status: str = ""):
+        """Encola actualización de barra de progreso desde cualquier hilo."""
+        clamped = max(0.0, min(1.0, float(value)))
+        self._progress_queue.put((clamped, status))
 
     def log(self, message: str):
         """Encola un mensaje desde cualquier hilo de forma segura."""
@@ -114,6 +162,20 @@ class ConsolePanel(ctk.CTkFrame):
                     self.console_box.delete("1.0", f"{excess + 1}.0")
 
                 self.console_box.see("end")
+
+        if not self._progress_queue.empty():
+            latest_val, latest_status = None, None
+            while not self._progress_queue.empty():
+                try:
+                    latest_val, latest_status = self._progress_queue.get_nowait()
+                except queue.Empty:
+                    break
+
+            if latest_val is not None and self.progress_bar.winfo_exists():
+                self.progress_bar.set(latest_val)
+                self.progress_pct_lbl.configure(text=f"{int(round(latest_val * 100))}%")
+                if latest_status:
+                    self.progress_status_lbl.configure(text=latest_status)
 
         if self.winfo_exists():
             self.after(100, self._flush_queue)

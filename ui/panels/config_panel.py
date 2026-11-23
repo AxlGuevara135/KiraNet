@@ -12,6 +12,7 @@ from PIL import Image
 from core.server_store import ServerStore
 from games.minecraft_paper import MinecraftPaperServer
 from games.steam_server import SteamGameServer
+from ui.dialogs.status_modal import KiraNetAlertModal
 from ui.theme import DEFAULT_PORTS, GAME_ICONS, GAME_THEMES, NV_STYLE
 from utils.zerotier_manager import ZeroTierManager
 
@@ -27,6 +28,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         on_log: Callable[[str], None],
         on_theme_changed: Callable[[str, str], None],
         on_launch_requested: Callable[[object, str, str, int, str, str], None],
+        on_progress: Callable[[float, str], None] | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -42,6 +44,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.on_log = on_log
         self.on_theme_changed = on_theme_changed
         self.on_launch_requested = on_launch_requested
+        self.on_progress = on_progress
 
         self.saved_servers_map: dict[str, dict] = {}
         self._custom_dir_selected = False
@@ -57,6 +60,10 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self._build_ui()
         self._on_game_change("Minecraft (PaperMC)")
         self.refresh_saved_servers()
+
+    def _emit_progress(self, value: float, status: str):
+        if self.on_progress:
+            self.on_progress(max(0.0, min(1.0, float(value))), status)
 
     def _add_divider(self):
         div = ctk.CTkFrame(self, height=1, fg_color="#2C2C2C", corner_radius=0)
@@ -195,13 +202,15 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         self.game_menu = ctk.CTkOptionMenu(
             self,
-            values=["Minecraft (PaperMC)",
-                    "Project Zomboid",
-                    "Valheim",
-                    "Terraria",
-                    "7 Days to Die",
-                    "Left 4 Dead 2",
-                    "Don't Starve Together"],
+            values=[
+                "Minecraft (PaperMC)",
+                "Project Zomboid",
+                "Valheim",
+                "Terraria",
+                "7 Days to Die",
+                "Left 4 Dead 2",
+                "Don't Starve Together",
+            ],
             width=500,
             height=40,
             corner_radius=NV_STYLE["radius_control"],
@@ -1009,14 +1018,17 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
         net_id = self.zt_net_entry.get().strip()
         api_token = self.zt_token_entry.get().strip()
+        accent = GAME_THEMES.get(selected_game, {}).get("accent", "#76B900")
 
         self.create_btn.configure(state="disabled", text="⏳  DESCARGANDO Y CONFIGURANDO...")
+        self._emit_progress(0.10, f"Preparando instalación de {selected_game}...")
         self.on_log("\n" + "=" * 60)
         self.on_log(f"Iniciando creación de servidor: {selected_game} -> {target_dir}")
 
         def worker():
             try:
                 if net_id and not self.current_zt_ip:
+                    self._emit_progress(0.18, "Conectando red ZeroTier...")
                     zt_ip = ZeroTierManager.join_and_get_ip(
                         network_id=net_id,
                         api_token=api_token,
@@ -1044,10 +1056,12 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     "password": self.steam_pass_entry.get(),
                 }
 
+                self._emit_progress(0.30, f"Descargando archivos de {selected_game}...")
                 if selected_game == "Minecraft (PaperMC)":
                     server = MinecraftPaperServer(server_dir=target_dir, log_callback=self.on_log)
                     self.on_log("Descargando archivo server.jar desde PaperMC...")
                     server.download_server(selected_version)
+                    self._emit_progress(0.55, "Aplicando configuración del servidor...")
                     server.apply_config(config)
                     self.on_log("Archivos eula.txt, server.properties y start.bat creados.")
                 else:
@@ -1055,6 +1069,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                         server_dir=target_dir, game_name=selected_game, log_callback=self.on_log
                     )
                     server.download_server(selected_version)
+                    self._emit_progress(0.55, "Aplicando configuración del servidor...")
                     server.apply_config(config)
 
                 self.store.save_metadata(
@@ -1067,6 +1082,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                         "ram_gb": config["ram_gb"],
                     },
                 )
+                self._emit_progress(0.65, "Instalación completa. Iniciando servidor...")
                 self.after(0, self.refresh_saved_servers)
                 self.after(
                     0,
@@ -1076,18 +1092,32 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 )
 
                 self.on_log("\n[ÉXITO] ¡Servidor instalado y configurado! Ejecutando ahora...")
-                self.after(
-                    0,
-                    lambda: self.on_launch_requested(
+
+                def launch_and_notify():
+                    self.on_launch_requested(
                         server,
                         selected_game,
                         server_name,
                         port,
                         server_ip_val,
                         self.current_invite_code,
-                    ),
-                )
+                    )
+                    KiraNetAlertModal(
+                        self.winfo_toplevel(),
+                        title="Instalación Completa",
+                        header_text="Servidor instalado correctamente",
+                        message=(
+                            f"La instalación y configuración de '{server_name}' ({selected_game}) "
+                            f"se completó en:\n{target_dir}\n\n"
+                            "El servidor ha comenzado a arrancar y la barra mostrará su carga."
+                        ),
+                        accent_color=accent,
+                        badge_text="✅ KIRANET INSTALL COMPLETE",
+                    )
+
+                self.after(0, launch_and_notify)
             except Exception as e:
+                self._emit_progress(0.0, "Error durante la instalación.")
                 self.on_log(f"\n[ERROR CRÍTICO] {e}")
                 self.after(
                     0,

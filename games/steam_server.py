@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from utils.source_rcon import RconConnectionError, RconError, rcon_exec
+from utils.telnet_client import telnet_exec
 from utils.window_hider import hide_process_windows
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
@@ -435,6 +436,10 @@ class SteamGameServer:
                 f'  <property name="ServerPassword" value="{password}"/>\n'
                 '  <property name="GameWorld" value="Navezgane"/>\n'
                 '  <property name="GameName" value="KiraNetSave"/>\n'
+                '  <property name="ControlPanelEnabled" value="false"/>\n'
+                '  <property name="TelnetEnabled" value="true"/>\n'
+                f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
+                f'  <property name="TelnetPassword" value="{password}"/>\n'
                 "</ServerSettings>\n",
                 encoding="utf-8",
             )
@@ -531,12 +536,39 @@ class SteamGameServer:
             pass
 
     # Juegos cuya consola acepta comandos por stdin (el resto se lanza sin entrada).
-    STDIN_GAMES = {"Project Zomboid"}
+    STDIN_GAMES = {"Project Zomboid", "Terraria", "Don't Starve Together"}
     # Juegos que abren su propia ventana y hay que ocultarla.
     HIDE_WINDOW_GAMES = {"7 Days to Die", "Left 4 Dead 2"}
 
+    TELNET_PORT = 8081
+
+    def _normalize_7days_config(self):
+        """Activa el telnet en configuraciones de 7 Days to Die creadas antes de este cambio."""
+        cfg = self.server_dir / "kiranet_serverconfig.xml"
+        if not cfg.exists():
+            return
+        try:
+            text = cfg.read_text(encoding="utf-8", errors="replace")
+            if "TelnetPassword" in text:
+                return
+            match = re.search(r'name="ServerPassword"\s+value="([^"]*)"', text)
+            password = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
+            extra = (
+                '  <property name="ControlPanelEnabled" value="false"/>\n'
+                '  <property name="TelnetEnabled" value="true"/>\n'
+                f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
+                f'  <property name="TelnetPassword" value="{password}"/>\n'
+            )
+            cfg.write_text(text.replace("</ServerSettings>", extra + "</ServerSettings>"), encoding="utf-8")
+            self.log("[CONFIG] Telnet activado en la configuración de 7 Days to Die.")
+        except OSError as e:
+            self.log(f"[AVISO] No se pudo actualizar la configuración: {e}")
+
     def _normalize_launch_script(self):
-        """Actualiza el start.bat de servidores ya creados con una versión anterior de KiraNet."""
+        """Actualiza archivos de servidores ya creados con una versión anterior de KiraNet."""
+        if self.game_name == "7 Days to Die":
+            self._normalize_7days_config()
+            return
         start_bat = self.server_dir / "start.bat"
         if self.game_name != "Left 4 Dead 2" or not start_bat.exists():
             return
@@ -568,7 +600,34 @@ class SteamGameServer:
         """Función para enviar comandos si el juego no usa stdin (RCON); None si no aplica."""
         if self.game_name == "Left 4 Dead 2":
             return self._l4d2_rcon
+        if self.game_name == "7 Days to Die":
+            return self._7days_telnet
         return None
+
+    def _7days_telnet(self, command: str) -> str:
+        password = DEFAULT_SERVER_PASSWORD
+        port = self.TELNET_PORT
+        cfg = self.server_dir / "kiranet_serverconfig.xml"
+        if cfg.exists():
+            text = cfg.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r'name="TelnetPassword"\s+value="([^"]*)"', text)
+            if m:
+                password = m.group(1)
+            m = re.search(r'name="TelnetPort"\s+value="(\d+)"', text)
+            if m:
+                port = int(m.group(1))
+
+        tried: list[str] = []
+        for host in self._rcon_candidate_hosts(None):
+            try:
+                return telnet_exec(host, port, password, command)
+            except RconConnectionError as e:
+                tried.append(str(e))
+        raise RconError(
+            "No se pudo conectar al telnet de 7 Days to Die. Direcciones probadas: "
+            + "; ".join(tried)
+            + ". El servidor tarda en abrirlo mientras carga el mundo."
+        )
 
     def _l4d2_rcon(self, command: str) -> str:
         bat_text = ""

@@ -2,6 +2,7 @@ from tkinter import messagebox
 from typing import Callable
 import customtkinter as ctk
 
+from core.game_console import list_players_command
 from ui.theme import GAME_COMMANDS, GAME_THEMES, NV_STYLE
 
 
@@ -560,8 +561,11 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
     # ---------------- ACCIONES DEL PANEL ----------------
 
     def _refresh_players(self):
-        cmd = "players" if self._current_game == "Project Zomboid" else "list"
-        self.on_send_command(cmd)
+        cmd = list_players_command(self._current_game)
+        if cmd:
+            self.on_send_command(cmd)
+        else:
+            self.on_send_command("list")  # el runner avisa si el juego no tiene consola
 
     def update_players(self, players: list[str]):
         count = len(players)

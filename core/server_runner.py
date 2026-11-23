@@ -1,6 +1,8 @@
 import re
 import subprocess
 import threading
+import time
+from pathlib import Path
 from typing import Callable
 
 
@@ -42,25 +44,78 @@ class ServerRunner:
         self.on_log(f"\n[INICIANDO] Arrancando servidor ({game_name} - {server_name})...")
         self.process = server.start_server()
 
+        # Algunos servidores (p. ej. 7 Days to Die) escriben su log en un archivo
+        # y no en la salida estándar: se lee en vivo para mostrarlo en la consola.
+        log_path = None
+        get_log_path = getattr(server, "get_log_file_path", None)
+        if callable(get_log_path):
+            log_path = get_log_path()
+
+        stop_tail = threading.Event()
+        tail_thread = None
+        if log_path:
+            tail_thread = threading.Thread(
+                target=self._tail_log_file,
+                args=(self.process, Path(log_path), stop_tail),
+                daemon=True,
+            )
+            tail_thread.start()
+
         threading.Thread(
             target=self._stream_logs,
-            args=(server_name,),
+            args=(server_name, stop_tail, tail_thread),
             daemon=True,
         ).start()
 
-    def _stream_logs(self, server_name: str):
+    def _emit_line(self, line: str):
+        clean = line.rstrip()
+        if clean:
+            self.on_log(clean)
+            self._parse_player_events(clean)
+
+    def _tail_log_file(self, proc: subprocess.Popen, path: Path, stop: threading.Event):
+        """Lee un archivo de log mientras crece, igual que 'tail -f'."""
+        # Espera a que el servidor cree el archivo (hasta 90 s).
+        deadline = time.monotonic() + 90.0
+        while not path.exists():
+            if stop.is_set() or proc.poll() is not None or time.monotonic() > deadline:
+                if not path.exists():
+                    return
+                break
+            time.sleep(0.3)
+
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                while True:
+                    line = f.readline()
+                    if line:
+                        self._emit_line(line)
+                        continue
+                    if stop.is_set():
+                        return  # fin de archivo y el servidor ya terminó
+                    time.sleep(0.2)
+        except OSError as e:
+            self.on_log(f"[AVISO] No se pudo leer el log del servidor ({path.name}): {e}")
+
+    def _stream_logs(
+        self,
+        server_name: str,
+        stop_tail: threading.Event | None = None,
+        tail_thread: threading.Thread | None = None,
+    ):
         proc = self.process
         if not proc or not proc.stdout:
             return
 
         try:
             for line in proc.stdout:
-                clean = line.rstrip()
-                if clean:
-                    self.on_log(clean)
-                    self._parse_player_events(clean)
+                self._emit_line(line)
         finally:
             code = proc.wait()
+            if stop_tail is not None:
+                stop_tail.set()
+            if tail_thread is not None:
+                tail_thread.join(timeout=3.0)
             self.connected_players.clear()
             self._notify_players()
             self.on_log(f"\n[DETENIDO] El servidor ({server_name}) finalizó (código {code}).")
@@ -69,8 +124,14 @@ class ServerRunner:
 
     def send_command(self, command: str):
         """Envía un comando directamente al stdin del proceso del servidor."""
-        if not self.is_running or not self.process or not self.process.stdin:
+        if not self.is_running or not self.process:
             self.on_log("[AVISO] No hay ningún servidor activo para recibir comandos.")
+            return
+        if not self.process.stdin:
+            self.on_log(
+                "[AVISO] Este servidor no admite comandos desde la consola de KiraNet "
+                f"({self.active_info.get('game', 'juego')})."
+            )
             return
         try:
             self.process.stdin.write(command.strip() + "\n")

@@ -43,6 +43,8 @@ STEAM_GAMES = {
     "7 Days to Die": {
         "app_id": "294420",
         "exe_candidates": ["7DaysToDieServer.exe"],
+        # Este servidor escribe su log en un archivo (-logfile) y no en la salida estándar.
+        "log_file": "output_log.txt",
     },
     "Left 4 Dead 2": {
         "app_id": "222860",
@@ -451,7 +453,7 @@ class SteamGameServer:
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
-                f'"%~dp0srcds.exe" -console -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
+                f'"%~dp0srcds.exe" -textmode -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
                 encoding="utf-8",
             )
 
@@ -521,6 +523,14 @@ class SteamGameServer:
         except Exception:
             pass
 
+    # Juegos cuya consola acepta comandos por stdin (el resto se lanza sin entrada).
+    STDIN_GAMES = {"Project Zomboid", "Left 4 Dead 2"}
+
+    def get_log_file_path(self) -> Path | None:
+        """Archivo de log que debe leerse en vivo si el juego no escribe en la salida estándar."""
+        rel = STEAM_GAMES.get(self.game_name, {}).get("log_file")
+        return (self.server_dir / rel) if rel else None
+
     def start_server(self, config: dict | None = None, **kwargs) -> subprocess.Popen:
         """Inicia el servidor dedicado usando start.bat o el ejecutable detectado."""
         cmd = self.get_launch_command()
@@ -528,11 +538,24 @@ class SteamGameServer:
             cmd = shlex.split(cmd, posix=False)
 
         creation_flags = 0
+        startupinfo = None
         if os.name == "nt":
             creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+            # Fuerza a que cualquier ventana que el servidor intente abrir arranque oculta.
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = subprocess.SW_HIDE
+
+        # Evita releer el log de una ejecución anterior.
+        log_path = self.get_log_file_path()
+        if log_path is not None:
+            try:
+                log_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
         is_pz = self.game_name == "Project Zomboid"
-        stdin_mode = subprocess.PIPE if is_pz else subprocess.DEVNULL
+        stdin_mode = subprocess.PIPE if self.game_name in self.STDIN_GAMES else subprocess.DEVNULL
 
         self.log(f"[STEAMCMD] Ejecutando: {' '.join(cmd)}")
         proc = subprocess.Popen(
@@ -546,6 +569,7 @@ class SteamGameServer:
             errors="replace",
             bufsize=1,
             creationflags=creation_flags,
+            startupinfo=startupinfo,
         )
         self.process = proc
 

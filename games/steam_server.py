@@ -495,14 +495,40 @@ class SteamGameServer:
             if not token_path.exists():
                 token_path.write_text("PEGA_AQUI_TU_CLUSTER_TOKEN_DE_KLEI", encoding="utf-8")
 
-            start_bat.write_text(
-                "@echo off\n"
-                'cd /d "%~dp0bin64"\n'
-                '"%~dp0bin64\\dontstarve_dedicated_server_nullrenderer_x64.exe" -persistent_storage_root "%~dp0" -conf_dir . -cluster KiraNetCluster -shard Master\n',
-                encoding="utf-8",
-            )
+            start_bat.write_text(self._dst_start_bat_text(), encoding="utf-8")
 
         self.log(f"[CONFIG] Configuración y start.bat generados para {self.game_name}.")
+
+    # Token de Klei: es obligatorio para servidores dedicados y no se puede generar sin su cuenta.
+    DST_TOKEN_URL = "https://accounts.klei.com/account/game/servers?game=DontStarveTogether"
+
+    @staticmethod
+    def _dst_start_bat_text() -> str:
+        # %~dp0 termina en "\", y dentro de comillas ("...\") Windows lo toma como comilla
+        # escapada y se come el resto de los argumentos. Por eso se quita la barra final.
+        return (
+            "@echo off\n"
+            'set "ROOT=%~dp0"\n'
+            'if "%ROOT:~-1%"=="\\" set "ROOT=%ROOT:~0,-1%"\n'
+            'cd /d "%ROOT%\\bin64"\n'
+            '"%ROOT%\\bin64\\dontstarve_dedicated_server_nullrenderer_x64.exe" '
+            '-persistent_storage_root "%ROOT%" -conf_dir . -cluster KiraNetCluster -shard Master\n'
+        )
+
+    def _ensure_dst_token(self):
+        """Falla con instrucciones claras si el servidor no tiene un token de Klei válido."""
+        token_path = self.server_dir / "KiraNetCluster" / "cluster_token.txt"
+        token = ""
+        if token_path.exists():
+            token = token_path.read_text(encoding="utf-8", errors="replace").strip()
+        if not token or "PEGA_AQUI" in token or len(token) < 20:
+            raise RuntimeError(
+                "Don't Starve Together necesita un token de servidor de Klei.\n\n"
+                f"1. Entra a {self.DST_TOKEN_URL} con tu cuenta de Klei (debes tener el juego).\n"
+                "2. Crea un servidor y copia el token que te dan.\n"
+                f"3. Pégalo, solo el texto, en este archivo y guarda:\n{token_path}\n\n"
+                "Después vuelve a iniciar el servidor."
+            )
 
     def get_launch_command(self) -> list[str]:
         start_bat = self.server_dir / "start.bat"
@@ -570,6 +596,16 @@ class SteamGameServer:
             self._normalize_7days_config()
             return
         start_bat = self.server_dir / "start.bat"
+        if self.game_name == "Don't Starve Together":
+            try:
+                if start_bat.exists() and '-persistent_storage_root "%~dp0"' in start_bat.read_text(
+                    encoding="utf-8", errors="replace"
+                ):
+                    start_bat.write_text(self._dst_start_bat_text(), encoding="utf-8")
+                    self.log("[CONFIG] start.bat de Don't Starve Together corregido (ruta con comillas).")
+            except OSError as e:
+                self.log(f"[AVISO] No se pudo actualizar start.bat: {e}")
+            return
         if self.game_name != "Left 4 Dead 2" or not start_bat.exists():
             return
         try:
@@ -688,6 +724,8 @@ class SteamGameServer:
     def start_server(self, config: dict | None = None, **kwargs) -> subprocess.Popen:
         """Inicia el servidor dedicado usando start.bat o el ejecutable detectado."""
         self._normalize_launch_script()
+        if self.game_name == "Don't Starve Together":
+            self._ensure_dst_token()
         cmd = self.get_launch_command()
         if isinstance(cmd, str):
             cmd = shlex.split(cmd, posix=False)

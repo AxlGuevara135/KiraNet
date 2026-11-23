@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
+from utils.source_rcon import rcon_exec
 from utils.window_hider import hide_process_windows
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
@@ -449,6 +450,7 @@ class SteamGameServer:
             (cfg_dir / "server.cfg").write_text(
                 f'hostname "{motd}"\n'
                 f'sv_password "{password}"\n'
+                f'rcon_password "{password}"\n'
                 f"sv_lan 0\n"
                 f"sv_allow_lobby_connect_only 0\n",
                 encoding="utf-8",
@@ -457,7 +459,7 @@ class SteamGameServer:
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
-                f'"%~dp0srcds.exe" -console -condebug -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
+                f'"%~dp0srcds.exe" -console -condebug -usercon -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
                 encoding="utf-8",
             )
 
@@ -540,13 +542,51 @@ class SteamGameServer:
         try:
             text = start_bat.read_text(encoding="utf-8", errors="replace")
             new = text.replace("-textmode", "-console")
-            if "-condebug" not in new:
-                new = new.replace("-console", "-console -condebug", 1)
+            for flag in ("-condebug", "-usercon"):
+                if flag not in new:
+                    new = new.replace("-console", f"-console {flag}", 1)
             if new != text:
                 start_bat.write_text(new, encoding="utf-8")
-                self.log("[CONFIG] start.bat actualizado (-console -condebug).")
+                self.log("[CONFIG] start.bat actualizado (-console -condebug -usercon).")
+
+            # RCON necesita contraseña: si el server.cfg no la tiene, se reutiliza sv_password.
+            cfg = self.server_dir / "left4dead2" / "cfg" / "server.cfg"
+            if cfg.exists():
+                cfg_text = cfg.read_text(encoding="utf-8", errors="replace")
+                if "rcon_password" not in cfg_text:
+                    match = re.search(r'sv_password\s+"([^"]*)"', cfg_text)
+                    rcon_pass = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
+                    if cfg_text and not cfg_text.endswith("\n"):
+                        cfg_text += "\n"
+                    cfg.write_text(cfg_text + f'rcon_password "{rcon_pass}"\n', encoding="utf-8")
+                    self.log("[CONFIG] rcon_password añadido a server.cfg.")
         except OSError as e:
-            self.log(f"[AVISO] No se pudo actualizar start.bat: {e}")
+            self.log(f"[AVISO] No se pudo actualizar la configuración: {e}")
+
+    def get_command_sender(self):
+        """Función para enviar comandos si el juego no usa stdin (RCON); None si no aplica."""
+        if self.game_name == "Left 4 Dead 2":
+            return self._l4d2_rcon
+        return None
+
+    def _l4d2_rcon(self, command: str) -> str:
+        bat_text = ""
+        bat = self.server_dir / "start.bat"
+        if bat.exists():
+            bat_text = bat.read_text(encoding="utf-8", errors="replace")
+        port_match = re.search(r"-port\s+(\d+)", bat_text)
+        ip_match = re.search(r"-ip\s+(\S+)", bat_text)
+        port = int(port_match.group(1)) if port_match else 27015
+        host = ip_match.group(1) if ip_match else "127.0.0.1"
+
+        password = DEFAULT_SERVER_PASSWORD
+        cfg = self.server_dir / "left4dead2" / "cfg" / "server.cfg"
+        if cfg.exists():
+            m = re.search(r'rcon_password\s+"([^"]*)"', cfg.read_text(encoding="utf-8", errors="replace"))
+            if m:
+                password = m.group(1)
+
+        return rcon_exec(host, port, password, command)
 
     def get_log_file_path(self) -> Path | None:
         """Archivo de log que debe leerse en vivo si el juego no escribe en la salida estándar."""

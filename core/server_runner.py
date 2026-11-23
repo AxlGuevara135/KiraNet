@@ -20,6 +20,7 @@ class ServerRunner:
         self.on_stopped = on_stopped
 
         self.process: subprocess.Popen | None = None
+        self._command_sender: Callable[[str], str] | None = None
         self.active_info: dict = {}
         self.connected_players: set[str] = set()
 
@@ -43,6 +44,10 @@ class ServerRunner:
 
         self.on_log(f"\n[INICIANDO] Arrancando servidor ({game_name} - {server_name})...")
         self.process = server.start_server()
+
+        # Si el juego no usa stdin, los comandos pueden ir por RCON u otro canal.
+        get_sender = getattr(server, "get_command_sender", None)
+        self._command_sender = get_sender() if callable(get_sender) else None
 
         # Algunos servidores (p. ej. 7 Days to Die) escriben su log en un archivo
         # y no en la salida estándar: se lee en vivo para mostrarlo en la consola.
@@ -127,6 +132,9 @@ class ServerRunner:
         if not self.is_running or not self.process:
             self.on_log("[AVISO] No hay ningún servidor activo para recibir comandos.")
             return
+        if not self.process.stdin and self._command_sender:
+            self._send_via_sender(command.strip())
+            return
         if not self.process.stdin:
             self.on_log(
                 "[AVISO] Este servidor no admite comandos desde la consola de KiraNet "
@@ -139,6 +147,22 @@ class ServerRunner:
             self.on_log(f"> [COMANDO ENVIADO]: {command.strip()}")
         except Exception as e:
             self.on_log(f"[ERROR] No se pudo enviar el comando: {e}")
+
+    def _send_via_sender(self, command: str):
+        """Envía el comando por RCON en un hilo para no congelar la interfaz."""
+        sender = self._command_sender
+        self.on_log(f"> [COMANDO ENVIADO]: {command}")
+
+        def worker():
+            try:
+                response = sender(command)
+                for line in (response or "").splitlines():
+                    if line.strip():
+                        self.on_log(line.rstrip())
+            except Exception as e:
+                self.on_log(f"[ERROR] No se pudo ejecutar el comando: {e}")
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def send_chat(self, message: str):
         msg = message.strip()

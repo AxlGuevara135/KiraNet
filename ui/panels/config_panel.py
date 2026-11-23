@@ -9,6 +9,7 @@ from typing import Callable
 import customtkinter as ctk
 from PIL import Image
 
+from core.game_configs import write_game_config
 from core.server_store import ServerStore
 from games.minecraft_paper import MinecraftPaperServer
 from games.steam_server import SteamGameServer
@@ -29,6 +30,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         on_theme_changed: Callable[[str, str], None],
         on_launch_requested: Callable[[object, str, str, int, str, str], None],
         on_progress: Callable[[float, str], None] | None = None,
+        on_open_advanced_config: Callable[[dict], None] | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -45,8 +47,10 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.on_theme_changed = on_theme_changed
         self.on_launch_requested = on_launch_requested
         self.on_progress = on_progress
+        self.on_open_advanced_config = on_open_advanced_config
 
         self.saved_servers_map: dict[str, dict] = {}
+        self.pending_advanced_config: dict[str, str] = {}
         self._custom_dir_selected = False
         self._current_theme_game = ""
         self.current_zt_ip = ""
@@ -634,6 +638,21 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         )
 
         # ---------------- BOTONES DE ACCIÓN FINALES ----------------
+        self.advanced_cfg_btn = ctk.CTkButton(
+            self,
+            text="⚙️  CONFIGURACIÓN AVANZADA DEL SERVIDOR",
+            height=38,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            hover_color=NV_STYLE["bg_control_hover"],
+            border_width=1,
+            border_color="#4A4A4A",
+            text_color=NV_STYLE["text_primary"],
+            font=("Segoe UI", 12, "bold"),
+            command=self._open_advanced_config_view,
+        )
+        self.advanced_cfg_btn.pack(padx=20, pady=(4, 8), fill="x")
+
         self.create_btn = ctk.CTkButton(
             self,
             text="🚀  DESCARGAR, CONFIGURAR Y EJECUTAR",
@@ -645,7 +664,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             font=("Segoe UI", 13, "bold"),
             command=self._start_creation,
         )
-        self.create_btn.pack(padx=20, pady=(4, 8), fill="x")
+        self.create_btn.pack(padx=20, pady=(0, 8), fill="x")
 
         ctk.CTkButton(
             self,
@@ -660,6 +679,83 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             font=("Segoe UI", 12),
             command=self.open_target_folder,
         ).pack(padx=20, pady=(0, 16), fill="x")
+
+    # ---------------- CONFIGURACIÓN AVANZADA ----------------
+
+    def _build_draft_config(self) -> dict:
+        selected_game = self.game_menu.get()
+        server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
+        port_text = self.port_entry.get().strip() or DEFAULT_PORTS.get(selected_game, "25565")
+        players_text = self.players_entry.get().strip() or "10"
+
+        draft: dict[str, str] = {
+            "motd": server_name,
+            "port": port_text,
+            "max_players": players_text,
+        }
+        if selected_game == "Minecraft (PaperMC)":
+            draft["difficulty"] = self.diff_menu.get()
+            draft["gamemode"] = self.mode_menu.get()
+            draft["online_mode"] = "true" if self.online_switch.get() else "false"
+        else:
+            pwd = self.steam_pass_entry.get().strip()
+            if pwd:
+                draft["password"] = pwd
+                draft["admin_password"] = pwd
+                draft["rcon_password"] = pwd
+                draft["telnet_password"] = pwd
+
+        draft.update(self.pending_advanced_config)
+        return draft
+
+    def _open_advanced_config_view(self):
+        if not self.on_open_advanced_config:
+            return
+        selected_game = self.game_menu.get()
+        server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
+        target_dir = self.dir_entry.get().strip() or self.store.build_default_path(selected_game, server_name)
+        port_val = int(self.port_entry.get().strip() or DEFAULT_PORTS.get(selected_game, "25565"))
+
+        info = {
+            "game": selected_game,
+            "name": server_name,
+            "path": target_dir,
+            "port": port_val,
+            **self._build_draft_config(),
+        }
+        self.on_open_advanced_config(info)
+
+    def apply_advanced_overrides(self, saved_values: dict[str, str]):
+        """Sincroniza los cambios realizados en la vista de configuración avanzada."""
+        self.pending_advanced_config = dict(saved_values)
+
+        if saved_values.get("motd"):
+            self.motd_entry.delete(0, "end")
+            self.motd_entry.insert(0, saved_values["motd"])
+
+        if saved_values.get("port"):
+            self.port_entry.delete(0, "end")
+            self.port_entry.insert(0, str(saved_values["port"]))
+
+        if saved_values.get("max_players"):
+            self.players_entry.delete(0, "end")
+            self.players_entry.insert(0, str(saved_values["max_players"]))
+
+        game = self.game_menu.get()
+        if game == "Minecraft (PaperMC)":
+            if saved_values.get("difficulty"):
+                self.diff_menu.set(saved_values["difficulty"])
+            if saved_values.get("gamemode") in ("survival", "creative", "adventure"):
+                self.mode_menu.set(saved_values["gamemode"])
+            if "online_mode" in saved_values:
+                if saved_values["online_mode"].lower() == "true":
+                    self.online_switch.select()
+                else:
+                    self.online_switch.deselect()
+        else:
+            if saved_values.get("password"):
+                self.steam_pass_entry.delete(0, "end")
+                self.steam_pass_entry.insert(0, saved_values["password"])
 
     # ---------------- ZEROTIER ----------------
 
@@ -968,6 +1064,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
     def _on_game_change(self, selected_game: str):
         self._custom_dir_selected = False
+        self.pending_advanced_config.clear()
         self._apply_game_theme(selected_game)
         self._update_game_icon(selected_game)
         self._sync_server_folder_path()
@@ -1071,6 +1168,15 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     server.download_server(selected_version)
                     self._emit_progress(0.55, "Aplicando configuración del servidor...")
                     server.apply_config(config)
+
+                if self.pending_advanced_config:
+                    from pathlib import Path
+                    write_game_config(
+                        selected_game,
+                        Path(target_dir).resolve(),
+                        self.pending_advanced_config,
+                        log_callback=self.on_log,
+                    )
 
                 self.store.save_metadata(
                     target_dir,

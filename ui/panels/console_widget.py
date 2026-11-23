@@ -70,6 +70,7 @@ class ConsolePanel(ctk.CTkFrame):
             text_color="#D8DEE9",
             corner_radius=8,
             wrap="word",
+            state="disabled",
         )
         self.console_box.grid(row=1, column=0, padx=20, pady=(0, 10), sticky="nsew")
 
@@ -142,7 +143,10 @@ class ConsolePanel(ctk.CTkFrame):
                 self._log_queue.get_nowait()
             except queue.Empty:
                 break
-        self.console_box.delete("1.0", "end")
+        if self.console_box.winfo_exists():
+            self.console_box.configure(state="normal")
+            self.console_box.delete("1.0", "end")
+            self.console_box.configure(state="disabled")
 
     def _flush_queue(self):
         if not self._log_queue.empty():
@@ -154,6 +158,7 @@ class ConsolePanel(ctk.CTkFrame):
                     break
 
             if batch and self.console_box.winfo_exists():
+                self.console_box.configure(state="normal")
                 self.console_box.insert("end", "\n".join(batch) + "\n")
 
                 total_lines = int(self.console_box.index("end-1c").split(".")[0])
@@ -162,6 +167,7 @@ class ConsolePanel(ctk.CTkFrame):
                     self.console_box.delete("1.0", f"{excess + 1}.0")
 
                 self.console_box.see("end")
+                self.console_box.configure(state="disabled")
 
         if not self._progress_queue.empty():
             latest_val, latest_status = None, None

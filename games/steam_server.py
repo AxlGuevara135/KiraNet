@@ -436,7 +436,6 @@ class SteamGameServer:
                 f'  <property name="ServerPassword" value="{password}"/>\n'
                 '  <property name="GameWorld" value="Navezgane"/>\n'
                 '  <property name="GameName" value="KiraNetSave"/>\n'
-                '  <property name="ControlPanelEnabled" value="false"/>\n'
                 '  <property name="TelnetEnabled" value="true"/>\n'
                 f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
                 f'  <property name="TelnetPassword" value="{password}"/>\n'
@@ -569,23 +568,30 @@ class SteamGameServer:
     TELNET_PORT = 8081
 
     def _normalize_7days_config(self):
-        """Activa el telnet en configuraciones de 7 Days to Die creadas antes de este cambio."""
+        """Activa el telnet y limpia propiedades obsoletas en configuraciones de 7 Days to Die."""
         cfg = self.server_dir / "kiranet_serverconfig.xml"
         if not cfg.exists():
             return
         try:
             text = cfg.read_text(encoding="utf-8", errors="replace")
-            if "TelnetPassword" in text:
+            cleaned = re.sub(
+                r'[ \t]*<property\s+name="ControlPanelEnabled"[^/]*/>\r?\n?',
+                "",
+                text,
+            )
+            if "TelnetPassword" in cleaned:
+                if cleaned != text:
+                    cfg.write_text(cleaned, encoding="utf-8")
+                    self.log("[CONFIG] Propiedad obsoleta ControlPanelEnabled eliminada.")
                 return
-            match = re.search(r'name="ServerPassword"\s+value="([^"]*)"', text)
+            match = re.search(r'name="ServerPassword"\s+value="([^"]*)"', cleaned)
             password = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
             extra = (
-                '  <property name="ControlPanelEnabled" value="false"/>\n'
                 '  <property name="TelnetEnabled" value="true"/>\n'
                 f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
                 f'  <property name="TelnetPassword" value="{password}"/>\n'
             )
-            cfg.write_text(text.replace("</ServerSettings>", extra + "</ServerSettings>"), encoding="utf-8")
+            cfg.write_text(cleaned.replace("</ServerSettings>", extra + "</ServerSettings>"), encoding="utf-8")
             self.log("[CONFIG] Telnet activado en la configuración de 7 Days to Die.")
         except OSError as e:
             self.log(f"[AVISO] No se pudo actualizar la configuración: {e}")

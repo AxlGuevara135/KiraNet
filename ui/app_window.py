@@ -10,6 +10,8 @@ from ui.panels.active_panel import ActiveServerPanel
 from ui.panels.config_panel import ConfigPanel
 from ui.panels.console_widget import ConsolePanel
 from ui.theme import GAME_BACKGROUNDS, NV_STYLE
+from ui.views.installed_servers_view import InstalledServersView
+from ui.views.server_config_view import ServerConfigView
 from ui.views.welcome_view import WelcomeView
 
 ctk.set_appearance_mode("dark")
@@ -39,6 +41,7 @@ class GameServerApp(ctk.CTk):
             self.main_container,
             on_start_manager=self._show_manager,
             on_open_join=self._open_join_dialog,
+            on_open_installed=self._show_installed_servers,
         )
 
         # Vista del Gestor (Fondo dinámico + Panel Izquierdo + Consola Derecha)
@@ -74,8 +77,29 @@ class GameServerApp(ctk.CTk):
             on_theme_changed=self._on_game_theme_changed,
             on_launch_requested=self._launch_server,
             on_progress=self.console_panel.set_progress,
+            on_open_advanced_config=self._show_creation_advanced_config,
         )
         self.config_panel.grid(row=0, column=0, padx=(20, 10), pady=20, sticky="nsew")
+
+        # Vista de Servidores Instalados
+        self.installed_view = InstalledServersView(
+            self.main_container,
+            store=self.store,
+            on_back_welcome=self._show_welcome,
+            on_log=self.console_panel.log,
+            on_launch_server=self._launch_installed_server,
+            on_configure_server=self._show_server_config,
+        )
+
+        # Vista de Configuración Avanzada (Servidores Instalados y Creación)
+        self.server_config_view = ServerConfigView(
+            self.main_container,
+            store=self.store,
+            on_back_installed=self._show_installed_servers,
+            on_log=self.console_panel.log,
+            on_launch_server=self._launch_installed_server,
+            on_back_manager=self._return_from_creation_config,
+        )
 
         self.active_panel: ActiveServerPanel | None = None
 
@@ -126,19 +150,58 @@ class GameServerApp(ctk.CTk):
 
     # ---------------- NAVEGACIÓN ----------------
 
-    def _show_welcome(self):
+    def _hide_all_views(self):
+        self.welcome_view.pack_forget()
         self.manager_view.pack_forget()
+        self.installed_view.pack_forget()
+        self.server_config_view.pack_forget()
+
+    def _show_welcome(self):
+        self._hide_all_views()
         self.welcome_view.pack(fill="both", expand=True)
         self.welcome_view.play_intro_animation()
 
     def _show_manager(self):
-        self.welcome_view.pack_forget()
+        self._hide_all_views()
+        self.config_panel.refresh_saved_servers()
         self.manager_view.pack(fill="both", expand=True)
+
+    def _show_installed_servers(self):
+        self._hide_all_views()
+        self.installed_view.refresh_servers()
+        self.installed_view.pack(fill="both", expand=True)
+
+    def _show_server_config(self, server_info: dict):
+        self._hide_all_views()
+        self.server_config_view.load_server(server_info, mode="installed")
+        self.server_config_view.pack(fill="both", expand=True)
+
+    def _show_creation_advanced_config(self, draft_info: dict):
+        self._hide_all_views()
+        self.server_config_view.load_server(draft_info, mode="creation")
+        self.server_config_view.pack(fill="both", expand=True)
+
+    def _return_from_creation_config(self, saved_values: dict | None):
+        if saved_values is not None and hasattr(self.config_panel, "apply_advanced_overrides"):
+            self.config_panel.apply_advanced_overrides(saved_values)
+        self._show_manager()
 
     def _open_join_dialog(self):
         JoinFriendDialog(self)
 
     # ---------------- CICLO DE VIDA DEL SERVIDOR ----------------
+
+    def _launch_installed_server(
+        self,
+        server,
+        game_name: str,
+        server_name: str,
+        port: int,
+        server_ip: str,
+        invite_code: str,
+    ):
+        self._show_manager()
+        self._launch_server(server, game_name, server_name, port, server_ip, invite_code)
 
     def _launch_server(
         self,

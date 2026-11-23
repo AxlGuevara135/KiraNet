@@ -41,11 +41,13 @@ class WelcomeView(ctk.CTkFrame):
         master,
         on_start_manager: Callable[[], None],
         on_open_join: Callable[[], None],
+        on_open_installed: Callable[[], None] | None = None,
         **kwargs,
     ):
         super().__init__(master, fg_color=NV_STYLE["bg_root"], corner_radius=0, **kwargs)
         self.on_start_manager = on_start_manager
         self.on_open_join = on_open_join
+        self.on_open_installed = on_open_installed
 
         self._bg_cache: dict[str, ctk.CTkImage] = {}
         self._active_preview_game: str | None = None
@@ -97,7 +99,7 @@ class WelcomeView(ctk.CTkFrame):
 
         # ---------------- CUERPO PRINCIPAL EN 2 COLUMNAS ----------------
         body = ctk.CTkFrame(self.center_shell, fg_color="transparent")
-        body.pack(fill="both", expand=True, padx=36, pady=28)
+        body.pack(fill="both", expand=True, padx=36, pady=24)
         body.grid_columnconfigure(0, weight=3)
         body.grid_columnconfigure(1, weight=2)
         body.grid_rowconfigure(0, weight=1)
@@ -112,12 +114,12 @@ class WelcomeView(ctk.CTkFrame):
             font=("Segoe UI", 12, "bold"),
             text_color=self.NEUTRAL_THEME["accent"],
         )
-        self.welcome_kicker_lbl.pack(anchor="w", pady=(2, 4))
+        self.welcome_kicker_lbl.pack(anchor="w", pady=(0, 2))
 
         ctk.CTkLabel(
             left_col,
             text="Crea, configura y despliega\ntu propio servidor dedicado",
-            font=("Segoe UI", 34, "bold"),
+            font=("Segoe UI", 32, "bold"),
             text_color=NV_STYLE["text_primary"],
             justify="left",
         ).pack(anchor="w")
@@ -131,16 +133,16 @@ class WelcomeView(ctk.CTkFrame):
             font=("Segoe UI", 13),
             text_color=NV_STYLE["text_secondary"],
             justify="left",
-        ).pack(anchor="w", pady=(10, 20))
+        ).pack(anchor="w", pady=(8, 16))
 
         # Botones principales sincronizados con el tema activo
         actions_frame = ctk.CTkFrame(left_col, fg_color="transparent")
-        actions_frame.pack(fill="x", pady=(0, 18))
+        actions_frame.pack(fill="x", pady=(0, 14))
 
         self.host_btn = ctk.CTkButton(
             actions_frame,
             text="🚀  CREAR O ADMINISTRAR SERVIDOR",
-            height=46,
+            height=44,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=self.NEUTRAL_THEME["primary"],
             hover_color=self.NEUTRAL_THEME["hover"],
@@ -148,22 +150,41 @@ class WelcomeView(ctk.CTkFrame):
             font=("Segoe UI", 14, "bold"),
             command=self.on_start_manager,
         )
-        self.host_btn.pack(fill="x", pady=(0, 10))
+        self.host_btn.pack(fill="x", pady=(0, 8))
 
-        self.join_btn = ctk.CTkButton(
-            actions_frame,
-            text="🔗  UNIRSE CON CÓDIGO DE INVITACIÓN (AMIGO)",
-            height=42,
+        secondary_row = ctk.CTkFrame(actions_frame, fg_color="transparent")
+        secondary_row.pack(fill="x")
+        secondary_row.grid_columnconfigure((0, 1), weight=1)
+
+        self.installed_btn = ctk.CTkButton(
+            secondary_row,
+            text="📦  SERVIDORES INSTALADOS",
+            height=40,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=self.NEUTRAL_THEME["card_tint"],
             hover_color=self.NEUTRAL_THEME["hover"],
             border_width=1,
             border_color=self.NEUTRAL_THEME["border"],
             text_color=NV_STYLE["text_primary"],
-            font=("Segoe UI", 13, "bold"),
+            font=("Segoe UI", 12, "bold"),
+            command=self._handle_open_installed,
+        )
+        self.installed_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+
+        self.join_btn = ctk.CTkButton(
+            secondary_row,
+            text="🔗  UNIRSE CON CÓDIGO",
+            height=40,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=self.NEUTRAL_THEME["card_tint"],
+            hover_color=self.NEUTRAL_THEME["hover"],
+            border_width=1,
+            border_color=self.NEUTRAL_THEME["border"],
+            text_color=NV_STYLE["text_primary"],
+            font=("Segoe UI", 12, "bold"),
             command=self.on_open_join,
         )
-        self.join_btn.pack(fill="x")
+        self.join_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
         # Cuadrícula 2x3 de 6 Tarjetas de Características (Feature Cards)
         features_grid = ctk.CTkFrame(left_col, fg_color="transparent")
@@ -291,6 +312,10 @@ class WelcomeView(ctk.CTkFrame):
 
         self._set_neutral_background()
 
+    def _handle_open_installed(self):
+        if self.on_open_installed:
+            self.on_open_installed()
+
     # ---------------- FONDO E ÍCONOS ----------------
 
     def _load_small_icon(self, game_name: str, target_label: ctk.CTkLabel):
@@ -340,6 +365,11 @@ class WelcomeView(ctk.CTkFrame):
         self.host_btn.configure(
             fg_color=theme["primary"],
             hover_color=theme["hover"],
+        )
+        self.installed_btn.configure(
+            fg_color=theme["card_tint"],
+            hover_color=theme["hover"],
+            border_color=theme["border"],
         )
         self.join_btn.configure(
             fg_color=theme["card_tint"],

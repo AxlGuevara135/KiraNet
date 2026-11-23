@@ -1,6 +1,20 @@
 Traceback (most recent call last):
-  File "C:\Users\JackWolf\Documents\GameServerManager\main.py", line 55, in <module>
-    from ui.app_window import GameServerApp
-  File "C:\Users\JackWolf\Documents\GameServerManager\ui\app_window.py", line 8, in <module>
-    from ui.dialogs.status_modal import KiraNetAlertModal
-ModuleNotFoundError: No module named 'ui.dialogs.status_modal'
+  File "C:\Users\JackWolf\Documents\GameServerManager\main.py", line 57, in <module>
+    app = GameServerApp()
+  File "C:\Users\JackWolf\Documents\GameServerManager\ui\app_window.py", line 83, in __init__
+    self.installed_view = InstalledServersView(
+                          ~~~~~~~~~~~~~~~~~~~~^
+        self.main_container,
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        on_launch_server=self._launch_installed_server,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "C:\Users\JackWolf\Documents\GameServerManager\ui\views\installed_servers_view.py", line 40, in __init__
+    self.refresh_servers()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\JackWolf\Documents\GameServerManager\ui\views\installed_servers_view.py", line 119, in refresh_servers
+    self.count_lbl.configure(
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'configure'

@@ -2,6 +2,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 import threading
 import time
@@ -11,7 +12,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-from utils.source_rcon import rcon_exec
+from utils.source_rcon import RconConnectionError, RconError, rcon_exec
 from utils.window_hider import hide_process_windows
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
@@ -577,7 +578,6 @@ class SteamGameServer:
         port_match = re.search(r"-port\s+(\d+)", bat_text)
         ip_match = re.search(r"-ip\s+(\S+)", bat_text)
         port = int(port_match.group(1)) if port_match else 27015
-        host = ip_match.group(1) if ip_match else "127.0.0.1"
 
         password = DEFAULT_SERVER_PASSWORD
         cfg = self.server_dir / "left4dead2" / "cfg" / "server.cfg"
@@ -586,7 +586,40 @@ class SteamGameServer:
             if m:
                 password = m.group(1)
 
-        return rcon_exec(host, port, password, command)
+        # srcds abre RCON solo en una interfaz concreta (a veces no es 127.0.0.1),
+        # así que se prueban varias direcciones hasta que una acepte la conexión.
+        hosts = self._rcon_candidate_hosts(ip_match.group(1) if ip_match else None)
+        tried: list[str] = []
+        for host in hosts:
+            try:
+                return rcon_exec(host, port, password, command)
+            except RconConnectionError as e:
+                tried.append(str(e))
+        raise RconError(
+            "No se pudo conectar a RCON. Direcciones probadas: "
+            + "; ".join(tried)
+            + ". ¿El servidor terminó de iniciar?"
+        )
+
+    @staticmethod
+    def _rcon_candidate_hosts(explicit_ip: str | None) -> list[str]:
+        hosts: list[str] = []
+        if explicit_ip:
+            hosts.append(explicit_ip)
+        hosts.append("127.0.0.1")
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            hosts.append(s.getsockname()[0])
+            s.close()
+        except OSError:
+            pass
+        try:
+            for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+                hosts.append(info[4][0])
+        except OSError:
+            pass
+        return list(dict.fromkeys(hosts))
 
     def get_log_file_path(self) -> Path | None:
         """Archivo de log que debe leerse en vivo si el juego no escribe en la salida estándar."""

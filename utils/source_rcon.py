@@ -17,6 +17,10 @@ class RconError(Exception):
     pass
 
 
+class RconConnectionError(RconError):
+    """No se pudo abrir la conexión TCP (el puerto está cerrado o inalcanzable)."""
+
+
 def _send(sock: socket.socket, packet_id: int, packet_type: int, body: str):
     payload = struct.pack("<ii", packet_id, packet_type) + body.encode("utf-8") + b"\x00\x00"
     sock.sendall(struct.pack("<i", len(payload)) + payload)
@@ -47,10 +51,7 @@ def rcon_exec(host: str, port: int, password: str, command: str, timeout: float 
     try:
         sock = socket.create_connection((host, port), timeout=timeout)
     except OSError as e:
-        raise RconError(
-            f"No se pudo conectar a RCON en {host}:{port} ({e}). "
-            "¿El servidor terminó de iniciar?"
-        ) from e
+        raise RconConnectionError(f"{host}:{port} ({e})") from e
 
     with sock:
         sock.settimeout(timeout)

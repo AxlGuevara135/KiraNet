@@ -1,0 +1,15 @@
+[33me6be7a1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m Se arregló el problema de conexión con el archivo de servidor de terraria
+[33md4583da[m Se arregló un problema que tenía con el sistema de contraseñas de project zomboid y se dejó una contraseña por defecto
+[33me136c81[m Se arregló los problemas que tenía al crear el servidor de minecraft
+[33mb637fd7[m Se cambió la interfaz del menú de inicio y se agregó un nuevo fondo únicamente para el inicio
+[33m2b0357c[m Se agregaron iconos y portadas de los juegos
+[33m7247419[m Se mejoró la interfaz y se agregaron nuevas opciones de juegos
+[33m6dd0306[m Se mejoró la interfaz de comandos y se arregló las proporciones de la ventana
+[33md024ed6[m Se agregó una imagen a de fondo a toda la interfaz
+[33mbfeaebd[m Se acaba de modularizar app_window en vistas, paneles y lógica
+[33m907329c[m Se optimizaron las animaciones y se didividió por lotes
+[33m2b730c3[m Se me olvidó quitar la carpeta del server de minecraft XD
+[33mb89229b[m Se mejoró el sistema de IP por medio de ZeroTier y ahora tiene un sistema de agregar el servidor
+[33m117a650[m Se arregla parte de la interfaz y se agrega un nuevo panel para interactuar con el servidor activo
+[33mf97292f[m Solución Problema de JAVA y SlideBar de la RAM
+[33m528af16[m Initial commit - KiraNet

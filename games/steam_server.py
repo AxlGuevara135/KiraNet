@@ -2,6 +2,7 @@ import os
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 import threading
 import time
@@ -10,6 +11,10 @@ import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Callable
+
+from utils.source_rcon import RconConnectionError, RconError, rcon_exec
+from utils.telnet_client import telnet_exec
+from utils.window_hider import hide_process_windows
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
 
@@ -43,10 +48,14 @@ STEAM_GAMES = {
     "7 Days to Die": {
         "app_id": "294420",
         "exe_candidates": ["7DaysToDieServer.exe"],
+        # Este servidor escribe su log en un archivo (-logfile) y no en la salida estándar.
+        "log_file": "output_log.txt",
     },
     "Left 4 Dead 2": {
         "app_id": "222860",
         "exe_candidates": ["srcds.exe"],
+        # srcds dibuja su propia ventana: su salida se lee de console.log (-condebug).
+        "log_file": "left4dead2/console.log",
     },
     "Don't Starve Together": {
         "app_id": "343050",
@@ -427,6 +436,10 @@ class SteamGameServer:
                 f'  <property name="ServerPassword" value="{password}"/>\n'
                 '  <property name="GameWorld" value="Navezgane"/>\n'
                 '  <property name="GameName" value="KiraNetSave"/>\n'
+                '  <property name="ControlPanelEnabled" value="false"/>\n'
+                '  <property name="TelnetEnabled" value="true"/>\n'
+                f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
+                f'  <property name="TelnetPassword" value="{password}"/>\n'
                 "</ServerSettings>\n",
                 encoding="utf-8",
             )
@@ -443,6 +456,7 @@ class SteamGameServer:
             (cfg_dir / "server.cfg").write_text(
                 f'hostname "{motd}"\n'
                 f'sv_password "{password}"\n'
+                f'rcon_password "{password}"\n'
                 f"sv_lan 0\n"
                 f"sv_allow_lobby_connect_only 0\n",
                 encoding="utf-8",
@@ -451,7 +465,7 @@ class SteamGameServer:
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
-                f'"%~dp0srcds.exe" -console -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
+                f'"%~dp0srcds.exe" -console -condebug -usercon -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
                 encoding="utf-8",
             )
 
@@ -481,14 +495,40 @@ class SteamGameServer:
             if not token_path.exists():
                 token_path.write_text("PEGA_AQUI_TU_CLUSTER_TOKEN_DE_KLEI", encoding="utf-8")
 
-            start_bat.write_text(
-                "@echo off\n"
-                'cd /d "%~dp0bin64"\n'
-                '"%~dp0bin64\\dontstarve_dedicated_server_nullrenderer_x64.exe" -persistent_storage_root "%~dp0" -conf_dir . -cluster KiraNetCluster -shard Master\n',
-                encoding="utf-8",
-            )
+            start_bat.write_text(self._dst_start_bat_text(), encoding="utf-8")
 
         self.log(f"[CONFIG] Configuración y start.bat generados para {self.game_name}.")
+
+    # Token de Klei: es obligatorio para servidores dedicados y no se puede generar sin su cuenta.
+    DST_TOKEN_URL = "https://accounts.klei.com/account/game/servers?game=DontStarveTogether"
+
+    @staticmethod
+    def _dst_start_bat_text() -> str:
+        # %~dp0 termina en "\", y dentro de comillas ("...\") Windows lo toma como comilla
+        # escapada y se come el resto de los argumentos. Por eso se quita la barra final.
+        return (
+            "@echo off\n"
+            'set "ROOT=%~dp0"\n'
+            'if "%ROOT:~-1%"=="\\" set "ROOT=%ROOT:~0,-1%"\n'
+            'cd /d "%ROOT%\\bin64"\n'
+            '"%ROOT%\\bin64\\dontstarve_dedicated_server_nullrenderer_x64.exe" '
+            '-persistent_storage_root "%ROOT%" -conf_dir . -cluster KiraNetCluster -shard Master\n'
+        )
+
+    def _ensure_dst_token(self):
+        """Falla con instrucciones claras si el servidor no tiene un token de Klei válido."""
+        token_path = self.server_dir / "KiraNetCluster" / "cluster_token.txt"
+        token = ""
+        if token_path.exists():
+            token = token_path.read_text(encoding="utf-8", errors="replace").strip()
+        if not token or "PEGA_AQUI" in token or len(token) < 20:
+            raise RuntimeError(
+                "Don't Starve Together necesita un token de servidor de Klei.\n\n"
+                f"1. Entra a {self.DST_TOKEN_URL} con tu cuenta de Klei (debes tener el juego).\n"
+                "2. Crea un servidor y copia el token que te dan.\n"
+                f"3. Pégalo, solo el texto, en este archivo y guarda:\n{token_path}\n\n"
+                "Después vuelve a iniciar el servidor."
+            )
 
     def get_launch_command(self) -> list[str]:
         start_bat = self.server_dir / "start.bat"
@@ -521,18 +561,194 @@ class SteamGameServer:
         except Exception:
             pass
 
+    # Juegos cuya consola acepta comandos por stdin (el resto se lanza sin entrada).
+    STDIN_GAMES = {"Project Zomboid", "Terraria", "Don't Starve Together"}
+    # Juegos que abren su propia ventana y hay que ocultarla.
+    HIDE_WINDOW_GAMES = {"7 Days to Die", "Left 4 Dead 2"}
+
+    TELNET_PORT = 8081
+
+    def _normalize_7days_config(self):
+        """Activa el telnet en configuraciones de 7 Days to Die creadas antes de este cambio."""
+        cfg = self.server_dir / "kiranet_serverconfig.xml"
+        if not cfg.exists():
+            return
+        try:
+            text = cfg.read_text(encoding="utf-8", errors="replace")
+            if "TelnetPassword" in text:
+                return
+            match = re.search(r'name="ServerPassword"\s+value="([^"]*)"', text)
+            password = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
+            extra = (
+                '  <property name="ControlPanelEnabled" value="false"/>\n'
+                '  <property name="TelnetEnabled" value="true"/>\n'
+                f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
+                f'  <property name="TelnetPassword" value="{password}"/>\n'
+            )
+            cfg.write_text(text.replace("</ServerSettings>", extra + "</ServerSettings>"), encoding="utf-8")
+            self.log("[CONFIG] Telnet activado en la configuración de 7 Days to Die.")
+        except OSError as e:
+            self.log(f"[AVISO] No se pudo actualizar la configuración: {e}")
+
+    def _normalize_launch_script(self):
+        """Actualiza archivos de servidores ya creados con una versión anterior de KiraNet."""
+        if self.game_name == "7 Days to Die":
+            self._normalize_7days_config()
+            return
+        start_bat = self.server_dir / "start.bat"
+        if self.game_name == "Don't Starve Together":
+            try:
+                if start_bat.exists() and '-persistent_storage_root "%~dp0"' in start_bat.read_text(
+                    encoding="utf-8", errors="replace"
+                ):
+                    start_bat.write_text(self._dst_start_bat_text(), encoding="utf-8")
+                    self.log("[CONFIG] start.bat de Don't Starve Together corregido (ruta con comillas).")
+            except OSError as e:
+                self.log(f"[AVISO] No se pudo actualizar start.bat: {e}")
+            return
+        if self.game_name != "Left 4 Dead 2" or not start_bat.exists():
+            return
+        try:
+            text = start_bat.read_text(encoding="utf-8", errors="replace")
+            new = text.replace("-textmode", "-console")
+            for flag in ("-condebug", "-usercon"):
+                if flag not in new:
+                    new = new.replace("-console", f"-console {flag}", 1)
+            if new != text:
+                start_bat.write_text(new, encoding="utf-8")
+                self.log("[CONFIG] start.bat actualizado (-console -condebug -usercon).")
+
+            # RCON necesita contraseña: si el server.cfg no la tiene, se reutiliza sv_password.
+            cfg = self.server_dir / "left4dead2" / "cfg" / "server.cfg"
+            if cfg.exists():
+                cfg_text = cfg.read_text(encoding="utf-8", errors="replace")
+                if "rcon_password" not in cfg_text:
+                    match = re.search(r'sv_password\s+"([^"]*)"', cfg_text)
+                    rcon_pass = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
+                    if cfg_text and not cfg_text.endswith("\n"):
+                        cfg_text += "\n"
+                    cfg.write_text(cfg_text + f'rcon_password "{rcon_pass}"\n', encoding="utf-8")
+                    self.log("[CONFIG] rcon_password añadido a server.cfg.")
+        except OSError as e:
+            self.log(f"[AVISO] No se pudo actualizar la configuración: {e}")
+
+    def get_command_sender(self):
+        """Función para enviar comandos si el juego no usa stdin (RCON); None si no aplica."""
+        if self.game_name == "Left 4 Dead 2":
+            return self._l4d2_rcon
+        if self.game_name == "7 Days to Die":
+            return self._7days_telnet
+        return None
+
+    def _7days_telnet(self, command: str) -> str:
+        password = DEFAULT_SERVER_PASSWORD
+        port = self.TELNET_PORT
+        cfg = self.server_dir / "kiranet_serverconfig.xml"
+        if cfg.exists():
+            text = cfg.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r'name="TelnetPassword"\s+value="([^"]*)"', text)
+            if m:
+                password = m.group(1)
+            m = re.search(r'name="TelnetPort"\s+value="(\d+)"', text)
+            if m:
+                port = int(m.group(1))
+
+        tried: list[str] = []
+        for host in self._rcon_candidate_hosts(None):
+            try:
+                return telnet_exec(host, port, password, command)
+            except RconConnectionError as e:
+                tried.append(str(e))
+        raise RconError(
+            "No se pudo conectar al telnet de 7 Days to Die. Direcciones probadas: "
+            + "; ".join(tried)
+            + ". El servidor tarda en abrirlo mientras carga el mundo."
+        )
+
+    def _l4d2_rcon(self, command: str) -> str:
+        bat_text = ""
+        bat = self.server_dir / "start.bat"
+        if bat.exists():
+            bat_text = bat.read_text(encoding="utf-8", errors="replace")
+        port_match = re.search(r"-port\s+(\d+)", bat_text)
+        ip_match = re.search(r"-ip\s+(\S+)", bat_text)
+        port = int(port_match.group(1)) if port_match else 27015
+
+        password = DEFAULT_SERVER_PASSWORD
+        cfg = self.server_dir / "left4dead2" / "cfg" / "server.cfg"
+        if cfg.exists():
+            m = re.search(r'rcon_password\s+"([^"]*)"', cfg.read_text(encoding="utf-8", errors="replace"))
+            if m:
+                password = m.group(1)
+
+        # srcds abre RCON solo en una interfaz concreta (a veces no es 127.0.0.1),
+        # así que se prueban varias direcciones hasta que una acepte la conexión.
+        hosts = self._rcon_candidate_hosts(ip_match.group(1) if ip_match else None)
+        tried: list[str] = []
+        for host in hosts:
+            try:
+                return rcon_exec(host, port, password, command)
+            except RconConnectionError as e:
+                tried.append(str(e))
+        raise RconError(
+            "No se pudo conectar a RCON. Direcciones probadas: "
+            + "; ".join(tried)
+            + ". ¿El servidor terminó de iniciar?"
+        )
+
+    @staticmethod
+    def _rcon_candidate_hosts(explicit_ip: str | None) -> list[str]:
+        hosts: list[str] = []
+        if explicit_ip:
+            hosts.append(explicit_ip)
+        hosts.append("127.0.0.1")
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            hosts.append(s.getsockname()[0])
+            s.close()
+        except OSError:
+            pass
+        try:
+            for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+                hosts.append(info[4][0])
+        except OSError:
+            pass
+        return list(dict.fromkeys(hosts))
+
+    def get_log_file_path(self) -> Path | None:
+        """Archivo de log que debe leerse en vivo si el juego no escribe en la salida estándar."""
+        rel = STEAM_GAMES.get(self.game_name, {}).get("log_file")
+        return (self.server_dir / rel) if rel else None
+
     def start_server(self, config: dict | None = None, **kwargs) -> subprocess.Popen:
         """Inicia el servidor dedicado usando start.bat o el ejecutable detectado."""
+        self._normalize_launch_script()
+        if self.game_name == "Don't Starve Together":
+            self._ensure_dst_token()
         cmd = self.get_launch_command()
         if isinstance(cmd, str):
             cmd = shlex.split(cmd, posix=False)
 
         creation_flags = 0
+        startupinfo = None
         if os.name == "nt":
             creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+            # Fuerza a que cualquier ventana que el servidor intente abrir arranque oculta.
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = subprocess.SW_HIDE
+
+        # Evita releer el log de una ejecución anterior.
+        log_path = self.get_log_file_path()
+        if log_path is not None:
+            try:
+                log_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
         is_pz = self.game_name == "Project Zomboid"
-        stdin_mode = subprocess.PIPE if is_pz else subprocess.DEVNULL
+        stdin_mode = subprocess.PIPE if self.game_name in self.STDIN_GAMES else subprocess.DEVNULL
 
         self.log(f"[STEAMCMD] Ejecutando: {' '.join(cmd)}")
         proc = subprocess.Popen(
@@ -546,8 +762,12 @@ class SteamGameServer:
             errors="replace",
             bufsize=1,
             creationflags=creation_flags,
+            startupinfo=startupinfo,
         )
         self.process = proc
+
+        if self.game_name in self.HIDE_WINDOW_GAMES:
+            hide_process_windows(proc)
 
         if is_pz:
             admin_pass = self._resolve_password(config)

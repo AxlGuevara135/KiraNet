@@ -362,7 +362,7 @@ class MinecraftPaperServer:
         proc = subprocess.Popen(
             cmd,
             cwd=str(self.server_dir),
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

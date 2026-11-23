@@ -11,6 +11,8 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
+from utils.window_hider import hide_process_windows
+
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
 
 GAME_FOLDER_SLUGS = {
@@ -49,6 +51,8 @@ STEAM_GAMES = {
     "Left 4 Dead 2": {
         "app_id": "222860",
         "exe_candidates": ["srcds.exe"],
+        # srcds dibuja su propia ventana: su salida se lee de console.log (-condebug).
+        "log_file": "left4dead2/console.log",
     },
     "Don't Starve Together": {
         "app_id": "343050",
@@ -453,7 +457,7 @@ class SteamGameServer:
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
-                f'"%~dp0srcds.exe" -textmode -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
+                f'"%~dp0srcds.exe" -console -condebug -game left4dead2 {ip_flag}-port {port} +maxplayers {max_players} +map c1m1_hotel +exec server.cfg\n',
                 encoding="utf-8",
             )
 
@@ -524,7 +528,25 @@ class SteamGameServer:
             pass
 
     # Juegos cuya consola acepta comandos por stdin (el resto se lanza sin entrada).
-    STDIN_GAMES = {"Project Zomboid", "Left 4 Dead 2"}
+    STDIN_GAMES = {"Project Zomboid"}
+    # Juegos que abren su propia ventana y hay que ocultarla.
+    HIDE_WINDOW_GAMES = {"7 Days to Die", "Left 4 Dead 2"}
+
+    def _normalize_launch_script(self):
+        """Actualiza el start.bat de servidores ya creados con una versión anterior de KiraNet."""
+        start_bat = self.server_dir / "start.bat"
+        if self.game_name != "Left 4 Dead 2" or not start_bat.exists():
+            return
+        try:
+            text = start_bat.read_text(encoding="utf-8", errors="replace")
+            new = text.replace("-textmode", "-console")
+            if "-condebug" not in new:
+                new = new.replace("-console", "-console -condebug", 1)
+            if new != text:
+                start_bat.write_text(new, encoding="utf-8")
+                self.log("[CONFIG] start.bat actualizado (-console -condebug).")
+        except OSError as e:
+            self.log(f"[AVISO] No se pudo actualizar start.bat: {e}")
 
     def get_log_file_path(self) -> Path | None:
         """Archivo de log que debe leerse en vivo si el juego no escribe en la salida estándar."""
@@ -533,6 +555,7 @@ class SteamGameServer:
 
     def start_server(self, config: dict | None = None, **kwargs) -> subprocess.Popen:
         """Inicia el servidor dedicado usando start.bat o el ejecutable detectado."""
+        self._normalize_launch_script()
         cmd = self.get_launch_command()
         if isinstance(cmd, str):
             cmd = shlex.split(cmd, posix=False)
@@ -572,6 +595,9 @@ class SteamGameServer:
             startupinfo=startupinfo,
         )
         self.process = proc
+
+        if self.game_name in self.HIDE_WINDOW_GAMES:
+            hide_process_windows(proc)
 
         if is_pz:
             admin_pass = self._resolve_password(config)

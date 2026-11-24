@@ -13,6 +13,7 @@ from core.game_configs import write_game_config
 from core.server_store import ServerStore
 from games.minecraft_paper import MinecraftPaperServer
 from games.steam_server import SteamGameServer
+from ui.dialogs.mods_dialog import ModsManagerDialog
 from ui.dialogs.status_modal import KiraNetAlertModal
 from ui.theme import DEFAULT_PORTS, GAME_ICONS, GAME_THEMES, NV_STYLE
 from utils.zerotier_manager import ZeroTierManager
@@ -638,6 +639,21 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         )
 
         # ---------------- BOTONES DE ACCIÓN FINALES ----------------
+        self.mods_btn = ctk.CTkButton(
+            self,
+            text="🧩  GESTIONAR MODS / PLUGINS",
+            height=38,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color="#3B0764",
+            hover_color="#4C1D95",
+            border_width=1,
+            border_color="#6D28D9",
+            text_color="#FFFFFF",
+            font=("Segoe UI", 12, "bold"),
+            command=self._open_mods_dialog,
+        )
+        self.mods_btn.pack(padx=20, pady=(4, 8), fill="x")
+
         self.advanced_cfg_btn = ctk.CTkButton(
             self,
             text="⚙️  CONFIGURACIÓN AVANZADA DEL SERVIDOR",
@@ -651,7 +667,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             font=("Segoe UI", 12, "bold"),
             command=self._open_advanced_config_view,
         )
-        self.advanced_cfg_btn.pack(padx=20, pady=(4, 8), fill="x")
+        self.advanced_cfg_btn.pack(padx=20, pady=(0, 8), fill="x")
 
         self.create_btn = ctk.CTkButton(
             self,
@@ -680,7 +696,18 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             command=self.open_target_folder,
         ).pack(padx=20, pady=(0, 16), fill="x")
 
-    # ---------------- CONFIGURACIÓN AVANZADA ----------------
+    # ---------------- MODS Y CONFIGURACIÓN AVANZADA ----------------
+
+    def _open_mods_dialog(self):
+        selected_game = self.game_menu.get()
+        server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
+        target_dir = self.dir_entry.get().strip() or self.store.build_default_path(selected_game, server_name)
+        ModsManagerDialog(
+            self.winfo_toplevel(),
+            game_name=selected_game,
+            server_dir=target_dir,
+            on_log=self.on_log,
+        )
 
     def _build_draft_config(self) -> dict:
         selected_game = self.game_menu.get()

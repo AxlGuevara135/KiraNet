@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 from typing import Callable
 from xml.sax.saxutils import quoteattr
+import xml.etree.ElementTree as ET
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
 DEFAULT_TELNET_PORT = 8081
@@ -195,7 +196,6 @@ def read_game_config(game_name: str, server_dir: Path, fallback: dict | None = N
     elif game_name == "7 Days to Die":
         xml_path = server_dir / "kiranet_serverconfig.xml"
         if xml_path.exists():
-            txt = xml_path.read_text(encoding="utf-8", errors="replace")
             xml_map = {
                 "ServerName": "motd",
                 "ServerDescription": "server_description",
@@ -216,10 +216,18 @@ def read_game_config(game_name: str, server_dir: Path, fallback: dict | None = N
                 "TelnetPort": "telnet_port",
                 "TelnetPassword": "telnet_password",
             }
-            for prop_name, key in xml_map.items():
-                m = re.search(rf'name="{prop_name}"\s+value="([^"]*)"', txt)
-                if m:
-                    values[key] = m.group(1)
+            try:
+                root = ET.parse(xml_path).getroot()
+                props = {
+                    elem.get("name"): (elem.get("value") or "")
+                    for elem in root.iter("property")
+                    if elem.get("name")
+                }
+                for prop_name, key in xml_map.items():
+                    if prop_name in props:
+                        values[key] = props[prop_name]
+            except ET.ParseError:
+                pass
 
     elif game_name == "Project Zomboid":
         ini_path = Path.home() / "Zomboid" / "Server" / "kiranet.ini"

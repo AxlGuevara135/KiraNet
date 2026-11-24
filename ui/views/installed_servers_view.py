@@ -6,6 +6,7 @@ import customtkinter as ctk
 from core.server_store import ServerStore
 from games.minecraft_paper import MinecraftPaperServer
 from games.steam_server import SteamGameServer
+from ui.dialogs.mods_dialog import ModsManagerDialog
 from ui.theme import GAME_THEMES, NV_STYLE
 
 
@@ -22,7 +23,6 @@ class InstalledServersView(ctk.CTkFrame):
         on_configure_server: Callable[[dict], None] | None = None,
         **kwargs,
     ):
-        ...
         self.on_configure_server = on_configure_server
 
         super().__init__(
@@ -223,7 +223,7 @@ class InstalledServersView(ctk.CTkFrame):
         ctk.CTkButton(
             actions_col,
             text="▶ INICIAR",
-            width=110,
+            width=105,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=primary,
@@ -236,7 +236,7 @@ class InstalledServersView(ctk.CTkFrame):
         ctk.CTkButton(
             actions_col,
             text="⚙ CONFIGURAR",
-            width=120,
+            width=118,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color="#4C1D95",
@@ -248,8 +248,23 @@ class InstalledServersView(ctk.CTkFrame):
 
         ctk.CTkButton(
             actions_col,
+            text="🧩 MODS",
+            width=92,
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color="#3B0764",
+            hover_color="#4C1D95",
+            border_width=1,
+            border_color="#6D28D9",
+            text_color="#FFFFFF",
+            font=("Segoe UI", 11, "bold"),
+            command=lambda d=info: self._open_mods_item(d),
+        ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            actions_col,
             text="📁 CARPETA",
-            width=105,
+            width=100,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
@@ -264,7 +279,7 @@ class InstalledServersView(ctk.CTkFrame):
         ctk.CTkButton(
             actions_col,
             text="🗑 ELIMINAR",
-            width=105,
+            width=100,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color="#7F1D1D",
@@ -273,6 +288,14 @@ class InstalledServersView(ctk.CTkFrame):
             font=("Segoe UI", 11, "bold"),
             command=lambda p=server_path: self._delete_server(p),
         ).pack(side="left")
+
+    def _open_mods_item(self, info: dict):
+        ModsManagerDialog(
+            self.winfo_toplevel(),
+            game_name=info.get("game", "Minecraft (PaperMC)"),
+            server_dir=info.get("path", ""),
+            on_log=self.on_log,
+        )
 
     def _configure_item(self, info: dict):
         if self.on_configure_server:

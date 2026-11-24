@@ -63,7 +63,7 @@ class JoinFriendDialog(ctk.CTkToplevel):
         def update_status(msg: str):
             clean = re.sub(r"^\[ZEROTIER[^\]]*\]\s*", "", msg)
             if self.winfo_exists():
-                self.after(0, lambda: self.status_lbl.configure(text=clean, text_color="#38BDF8"))
+                self.after(0, lambda txt=clean: self.status_lbl.configure(text=txt, text_color="#38BDF8"))
 
         def worker():
             try:
@@ -76,8 +76,9 @@ class JoinFriendDialog(ctk.CTkToplevel):
                 server_addr = f"{data['ip']}:{data['port']}"
                 self.after(0, lambda: self._on_success(server_addr, data.get("game", "")))
             except Exception as e:
+                err_msg = str(e)
                 if self.winfo_exists():
-                    self.after(0, lambda: messagebox.showerror("Error al conectar", str(e), parent=self))
+                    self.after(0, lambda err=err_msg: messagebox.showerror("Error al conectar", err, parent=self))
                     self.after(0, lambda: self.join_btn.configure(state="normal", text="Unirse y Copiar IP"))
 
         threading.Thread(target=worker, daemon=True).start()

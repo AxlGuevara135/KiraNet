@@ -1,9 +1,16 @@
 import re
 from pathlib import Path
 from typing import Callable
+from xml.sax.saxutils import quoteattr
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
 DEFAULT_TELNET_PORT = 8081
+
+
+def _clean_quoted_arg(val: str) -> str:
+    """Reemplaza comillas dobles para no romper valores entre comillas en .cfg o .bat."""
+    return str(val).replace('"', "'").strip()
+
 
 # Esquema completo de parámetros por juego:
 # (section, key, label, kind, default, options_or_placeholder)
@@ -357,7 +364,8 @@ def read_game_config(game_name: str, server_dir: Path, fallback: dict | None = N
                 values["port"] = m.group(1)
         token_file = server_dir / "KiraNetCluster" / "cluster_token.txt"
         if token_file.exists():
-            values["klei_token"] = token_file.read_text(encoding="utf-8", errors="replace").strip()
+            raw_token = token_file.read_text(encoding="utf-8", errors="replace").strip()
+            values["klei_token"] = "" if "PEGA_AQUI" in raw_token else raw_token
 
     return values
 
@@ -427,28 +435,28 @@ def write_game_config(
         xml_lines = [
             '<?xml version="1.0"?>',
             "<ServerSettings>",
-            f'  <property name="ServerName" value="{motd}"/>',
-            f'  <property name="ServerDescription" value="{v.get("server_description", "Servidor alojado con KiraNet")}"/>',
-            f'  <property name="ServerPort" value="{port}"/>',
-            f'  <property name="ServerMaxPlayerCount" value="{max_players}"/>',
-            f'  <property name="ServerPassword" value="{password}"/>',
-            f'  <property name="ServerVisibility" value="{v.get("server_visibility", "2")}"/>',
-            f'  <property name="ServerAllowCrossplay" value="{v.get("allow_crossplay", "true")}"/>',
-            f'  <property name="GameWorld" value="{v.get("game_world", "Navezgane")}"/>',
-            f'  <property name="GameName" value="{v.get("game_name", "KiraNetSave")}"/>',
+            f'  <property name="ServerName" value={quoteattr(motd)}/>',
+            f'  <property name="ServerDescription" value={quoteattr(v.get("server_description", "Servidor alojado con KiraNet"))}/>',
+            f'  <property name="ServerPort" value={quoteattr(str(port))}/>',
+            f'  <property name="ServerMaxPlayerCount" value={quoteattr(str(max_players))}/>',
+            f'  <property name="ServerPassword" value={quoteattr(password)}/>',
+            f'  <property name="ServerVisibility" value={quoteattr(v.get("server_visibility", "2"))}/>',
+            f'  <property name="ServerAllowCrossplay" value={quoteattr(v.get("allow_crossplay", "true"))}/>',
+            f'  <property name="GameWorld" value={quoteattr(v.get("game_world", "Navezgane"))}/>',
+            f'  <property name="GameName" value={quoteattr(v.get("game_name", "KiraNetSave"))}/>',
         ]
         if v.get("game_world") == "RWG":
-            xml_lines.append(f'  <property name="WorldGenSize" value="{v.get("world_gen_size", "6144")}"/>')
+            xml_lines.append(f'  <property name="WorldGenSize" value={quoteattr(v.get("world_gen_size", "6144"))}/>')
             if v.get("world_gen_seed"):
-                xml_lines.append(f'  <property name="WorldGenSeed" value="{v.get("world_gen_seed")}"/>')
+                xml_lines.append(f'  <property name="WorldGenSeed" value={quoteattr(v.get("world_gen_seed"))}/>')
         xml_lines.extend([
-            f'  <property name="GameDifficulty" value="{v.get("game_difficulty", "2")}"/>',
-            f'  <property name="PlayerKillingMode" value="{v.get("player_killing_mode", "3")}"/>',
-            f'  <property name="MaxSpawnedZombies" value="{v.get("max_spawned_zombies", "64")}"/>',
-            f'  <property name="EACEnabled" value="{v.get("eac_enabled", "false")}"/>',
-            f'  <property name="TelnetEnabled" value="{v.get("telnet_enabled", "true")}"/>',
-            f'  <property name="TelnetPort" value="{telnet_port}"/>',
-            f'  <property name="TelnetPassword" value="{telnet_pass}"/>',
+            f'  <property name="GameDifficulty" value={quoteattr(v.get("game_difficulty", "2"))}/>',
+            f'  <property name="PlayerKillingMode" value={quoteattr(v.get("player_killing_mode", "3"))}/>',
+            f'  <property name="MaxSpawnedZombies" value={quoteattr(v.get("max_spawned_zombies", "64"))}/>',
+            f'  <property name="EACEnabled" value={quoteattr(v.get("eac_enabled", "false"))}/>',
+            f'  <property name="TelnetEnabled" value={quoteattr(v.get("telnet_enabled", "true"))}/>',
+            f'  <property name="TelnetPort" value={quoteattr(str(telnet_port))}/>',
+            f'  <property name="TelnetPassword" value={quoteattr(telnet_pass)}/>',
             "</ServerSettings>\n",
         ])
         (server_dir / "kiranet_serverconfig.xml").write_text("\n".join(xml_lines), encoding="utf-8")
@@ -461,7 +469,7 @@ def write_game_config(
 
     elif game_name == "Project Zomboid":
         udp_port = int(v.get("udp_port") or (port + 1))
-        admin_pass = v.get("admin_password") or password
+        admin_pass = _clean_quoted_arg(v.get("admin_password") or password)
         ini_dir = Path.home() / "Zomboid" / "Server"
         ini_dir.mkdir(parents=True, exist_ok=True)
         (ini_dir / "kiranet.ini").write_text(
@@ -499,14 +507,16 @@ def write_game_config(
         )
 
     elif game_name == "Valheim":
-        safe_pass = password if len(password) >= 5 else DEFAULT_SERVER_PASSWORD
-        world_name = v.get("world_name") or "KiraNetWorld"
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        safe_pass = clean_pass if len(clean_pass) >= 5 else DEFAULT_SERVER_PASSWORD
+        world_name = _clean_quoted_arg(v.get("world_name") or "KiraNetWorld") or "KiraNetWorld"
         public_flag = v.get("public_flag", "0")
         extra_flags: list[str] = []
         if v.get("crossplay") == "true":
             extra_flags.append("-crossplay")
         if v.get("savedir"):
-            extra_flags.append(f'-savedir "{v.get("savedir")}"')
+            extra_flags.append(f'-savedir "{_clean_quoted_arg(v.get("savedir"))}"')
         preset = v.get("preset", "normal")
         if preset and preset != "normal":
             extra_flags.append(f"-preset {preset}")
@@ -520,7 +530,7 @@ def write_game_config(
             "@echo off\n"
             'cd /d "%~dp0"\n'
             "set SteamAppId=892970\n"
-            f'"%~dp0valheim_server.exe" -nographics -batchmode -name "{motd}" -port {port} -world "{world_name}" -password "{safe_pass}" -public {public_flag}{flags_str}\n',
+            f'"%~dp0valheim_server.exe" -nographics -batchmode -name "{clean_motd}" -port {port} -world "{world_name}" -password "{safe_pass}" -public {public_flag}{flags_str}\n',
             encoding="utf-8",
         )
 
@@ -555,7 +565,9 @@ def write_game_config(
         )
 
     elif game_name == "Left 4 Dead 2":
-        rcon_pass = v.get("rcon_password") or password
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        rcon_pass = _clean_quoted_arg(v.get("rcon_password") or clean_pass)
         sv_lan = "1" if v.get("sv_lan") == "true" else "0"
         lobby_only = "1" if v.get("allow_lobby_only") == "true" else "0"
         alltalk = "1" if v.get("alltalk") == "true" else "0"
@@ -566,8 +578,8 @@ def write_game_config(
         cfg_dir = server_dir / "left4dead2" / "cfg"
         cfg_dir.mkdir(parents=True, exist_ok=True)
         (cfg_dir / "server.cfg").write_text(
-            f'hostname "{motd}"\n'
-            f'sv_password "{password}"\n'
+            f'hostname "{clean_motd}"\n'
+            f'sv_password "{clean_pass}"\n'
             f'rcon_password "{rcon_pass}"\n'
             f"sv_lan {sv_lan}\n"
             f"sv_allow_lobby_connect_only {lobby_only}\n"
@@ -607,7 +619,7 @@ def write_game_config(
         )
         token_path = server_dir / "KiraNetCluster" / "cluster_token.txt"
         klei_token = v.get("klei_token", "").strip()
-        if klei_token:
+        if klei_token and "PEGA_AQUI" not in klei_token:
             token_path.write_text(klei_token, encoding="utf-8")
         elif not token_path.exists():
             token_path.write_text("PEGA_AQUI_TU_CLUSTER_TOKEN_DE_KLEI", encoding="utf-8")

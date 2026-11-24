@@ -793,8 +793,9 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 )
                 self.after(0, lambda: self._on_zerotier_ready(zt_ip, net_id, api_token))
             except Exception as e:
-                self.on_log(f"[ERROR ZEROTIER] {e}")
-                self.after(0, lambda: messagebox.showerror("Error ZeroTier", str(e)))
+                err_msg = str(e)
+                self.on_log(f"[ERROR ZEROTIER] {err_msg}")
+                self.after(0, lambda err=err_msg: messagebox.showerror("Error ZeroTier", err))
             finally:
                 self.after(
                     0,
@@ -862,6 +863,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         if not info:
             return
 
+        self.pending_advanced_config.clear()
         self._custom_dir_selected = True
         self.game_menu.set(info["game"])
         self._apply_game_theme(info["game"])
@@ -1223,14 +1225,15 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
                 self.after(0, launch_and_notify)
             except Exception as e:
+                err_msg = str(e)
                 self._emit_progress(0.0, "Error durante la instalación.")
-                self.on_log(f"\n[ERROR CRÍTICO] {e}")
+                self.on_log(f"\n[ERROR CRÍTICO] {err_msg}")
                 self.after(
                     0,
                     lambda: self.create_btn.configure(
                         state="normal", text="🚀  DESCARGAR, CONFIGURAR Y EJECUTAR"
                     ),
                 )
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=err_msg: messagebox.showerror("Error", err))
 
         threading.Thread(target=worker, daemon=True).start()

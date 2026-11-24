@@ -11,12 +11,19 @@ import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Callable
+from xml.sax.saxutils import quoteattr
 
 from utils.source_rcon import RconConnectionError, RconError, rcon_exec
 from utils.telnet_client import telnet_exec
 from utils.window_hider import hide_process_windows
 
 DEFAULT_SERVER_PASSWORD = "KiraNet123!"
+
+
+def _clean_quoted_arg(val: str) -> str:
+    """Reemplaza comillas dobles para no romper valores entre comillas en .cfg o .bat."""
+    return str(val).replace('"', "'").strip()
+
 
 GAME_FOLDER_SLUGS = {
     "Project Zomboid": "project_zomboid",
@@ -362,6 +369,7 @@ class SteamGameServer:
             self.log(f"[CONFIG] Sin contraseña indicada; se asignó por defecto: '{password}'")
 
         if self.game_name == "Project Zomboid":
+            clean_pass = _clean_quoted_arg(password)
             ini_dir = Path.home() / "Zomboid" / "Server"
             ini_dir.mkdir(parents=True, exist_ok=True)
             ini_file = ini_dir / "kiranet.ini"
@@ -380,9 +388,9 @@ class SteamGameServer:
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
                 'if exist "StartServer64.bat" (\n'
-                f'    call "%~dp0StartServer64.bat" -servername kiranet -adminpassword "{password}"\n'
+                f'    call "%~dp0StartServer64.bat" -servername kiranet -adminpassword "{clean_pass}"\n'
                 ') else if exist "ProjectZomboidServer64.exe" (\n'
-                f'    "%~dp0ProjectZomboidServer64.exe" -servername kiranet -adminpassword "{password}"\n'
+                f'    "%~dp0ProjectZomboidServer64.exe" -servername kiranet -adminpassword "{clean_pass}"\n'
                 ") else (\n"
                 "    echo No se encontro StartServer64.bat en %~dp0\n"
                 "    exit /b 1\n"
@@ -391,12 +399,14 @@ class SteamGameServer:
             )
 
         elif self.game_name == "Valheim":
-            safe_pass = password if len(password) >= 5 else DEFAULT_SERVER_PASSWORD
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            safe_pass = clean_pass if len(clean_pass) >= 5 else DEFAULT_SERVER_PASSWORD
             start_bat.write_text(
                 "@echo off\n"
                 'cd /d "%~dp0"\n'
                 "set SteamAppId=892970\n"
-                f'"%~dp0valheim_server.exe" -nographics -batchmode -name "{motd}" -port {port} -world "KiraNetWorld" -password "{safe_pass}" -public 0\n',
+                f'"%~dp0valheim_server.exe" -nographics -batchmode -name "{clean_motd}" -port {port} -world "KiraNetWorld" -password "{safe_pass}" -public 0\n',
                 encoding="utf-8",
             )
 
@@ -429,16 +439,16 @@ class SteamGameServer:
             cfg_file = self.server_dir / "kiranet_serverconfig.xml"
             cfg_file.write_text(
                 '<?xml version="1.0"?>\n<ServerSettings>\n'
-                f'  <property name="ServerName" value="{motd}"/>\n'
-                f'  <property name="ServerDescription" value="Servidor alojado con KiraNet"/>\n'
-                f'  <property name="ServerPort" value="{port}"/>\n'
-                f'  <property name="ServerMaxPlayerCount" value="{max_players}"/>\n'
-                f'  <property name="ServerPassword" value="{password}"/>\n'
+                f'  <property name="ServerName" value={quoteattr(motd)}/>\n'
+                f'  <property name="ServerDescription" value={quoteattr("Servidor alojado con KiraNet")}/>\n'
+                f'  <property name="ServerPort" value={quoteattr(str(port))}/>\n'
+                f'  <property name="ServerMaxPlayerCount" value={quoteattr(str(max_players))}/>\n'
+                f'  <property name="ServerPassword" value={quoteattr(password)}/>\n'
                 '  <property name="GameWorld" value="Navezgane"/>\n'
                 '  <property name="GameName" value="KiraNetSave"/>\n'
                 '  <property name="TelnetEnabled" value="true"/>\n'
-                f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
-                f'  <property name="TelnetPassword" value="{password}"/>\n'
+                f'  <property name="TelnetPort" value={quoteattr(str(self.TELNET_PORT))}/>\n'
+                f'  <property name="TelnetPassword" value={quoteattr(password)}/>\n'
                 "</ServerSettings>\n",
                 encoding="utf-8",
             )
@@ -450,12 +460,14 @@ class SteamGameServer:
             )
 
         elif self.game_name == "Left 4 Dead 2":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
             cfg_dir = self.server_dir / "left4dead2" / "cfg"
             cfg_dir.mkdir(parents=True, exist_ok=True)
             (cfg_dir / "server.cfg").write_text(
-                f'hostname "{motd}"\n'
-                f'sv_password "{password}"\n'
-                f'rcon_password "{password}"\n'
+                f'hostname "{clean_motd}"\n'
+                f'sv_password "{clean_pass}"\n'
+                f'rcon_password "{clean_pass}"\n'
                 f"sv_lan 0\n"
                 f"sv_allow_lobby_connect_only 0\n",
                 encoding="utf-8",
@@ -588,8 +600,8 @@ class SteamGameServer:
             password = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
             extra = (
                 '  <property name="TelnetEnabled" value="true"/>\n'
-                f'  <property name="TelnetPort" value="{self.TELNET_PORT}"/>\n'
-                f'  <property name="TelnetPassword" value="{password}"/>\n'
+                f'  <property name="TelnetPort" value={quoteattr(str(self.TELNET_PORT))}/>\n'
+                f'  <property name="TelnetPassword" value={quoteattr(password)}/>\n'
             )
             cfg.write_text(cleaned.replace("</ServerSettings>", extra + "</ServerSettings>"), encoding="utf-8")
             self.log("[CONFIG] Telnet activado en la configuración de 7 Days to Die.")
@@ -630,7 +642,7 @@ class SteamGameServer:
                 cfg_text = cfg.read_text(encoding="utf-8", errors="replace")
                 if "rcon_password" not in cfg_text:
                     match = re.search(r'sv_password\s+"([^"]*)"', cfg_text)
-                    rcon_pass = (match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD
+                    rcon_pass = _clean_quoted_arg((match.group(1) if match else "") or DEFAULT_SERVER_PASSWORD)
                     if cfg_text and not cfg_text.endswith("\n"):
                         cfg_text += "\n"
                     cfg.write_text(cfg_text + f'rcon_password "{rcon_pass}"\n', encoding="utf-8")

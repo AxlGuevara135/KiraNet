@@ -155,7 +155,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.saved_servers_menu = ctk.CTkOptionMenu(
             saved_row,
             values=["Sin servidores guardados aún"],
-            width=355,
+            width=312,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
             fg_color=NV_STYLE["bg_control"],
@@ -193,6 +193,21 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             font=("Segoe UI", 14, "bold"),
             command=self.refresh_saved_servers,
         ).pack(side="left")
+
+        self.delete_saved_btn = ctk.CTkButton(
+            saved_row,
+            text="🗑",
+            width=36,
+            height=34,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color="#7F1D1D",
+            hover_color="#991B1B",
+            text_color="#FFFFFF",
+            font=("Segoe UI", 13, "bold"),
+            state="disabled",
+            command=self._delete_selected_saved_server,
+        )
+        self.delete_saved_btn.pack(side="left", padx=(6, 0))
 
         self._add_divider()
 
@@ -880,10 +895,12 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             self.saved_servers_menu.configure(values=labels)
             self.saved_servers_menu.set(labels[0])
             self.launch_saved_btn.configure(state="normal")
+            self.delete_saved_btn.configure(state="normal")
         else:
             self.saved_servers_menu.configure(values=["Sin servidores guardados aún"])
             self.saved_servers_menu.set("Sin servidores guardados aún")
             self.launch_saved_btn.configure(state="disabled")
+            self.delete_saved_btn.configure(state="disabled")
 
     def _on_saved_server_select(self, selected_label: str):
         info = self.saved_servers_map.get(selected_label)
@@ -907,6 +924,38 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.on_log(
             f"\n[BIBLIOTECA] Servidor seleccionado: {info['name']} ({info['game']}) -> {info['path']}"
         )
+
+    def _delete_selected_saved_server(self):
+        info = self.saved_servers_map.get(self.saved_servers_menu.get())
+        if not info:
+            return
+
+        target_path = info.get("path", "")
+        server_label = info.get("name", "Servidor")
+        if not target_path:
+            return
+
+        confirm = messagebox.askyesno(
+            "Eliminar servidor guardado",
+            f"¿Eliminar '{server_label}' y su carpeta en disco?\n\n"
+            f"Ruta:\n{os.path.abspath(target_path)}\n\n"
+            "Esta acción no se puede deshacer.",
+            icon="warning",
+        )
+        if not confirm:
+            return
+
+        try:
+            ok, detail = self.store.delete_server(target_path)
+            if ok:
+                self.on_log(f"[BIBLIOTECA] Servidor eliminado: {detail}")
+                self.refresh_saved_servers()
+            else:
+                self.on_log(f"[AVISO] No se eliminó el servidor: {detail}")
+                messagebox.showwarning("No se pudo eliminar", detail)
+        except Exception as e:
+            self.on_log(f"[ERROR] No se pudo eliminar '{target_path}': {e}")
+            messagebox.showerror("Error al eliminar", str(e))
 
     def _start_selected_saved_server(self):
         info = self.saved_servers_map.get(self.saved_servers_menu.get())

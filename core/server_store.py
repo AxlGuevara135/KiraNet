@@ -43,6 +43,26 @@ class ServerStore:
         meta_path.parent.mkdir(parents=True, exist_ok=True)
         meta_path.write_text(json.dumps(meta, indent=4, ensure_ascii=False), encoding="utf-8")
 
+    def delete_server(self, server_dir: str | Path) -> tuple[bool, str]:
+        """Elimina de forma segura la carpeta de un servidor guardado."""
+        if not server_dir:
+            return False, "Ruta de servidor vacía."
+
+        target = Path(server_dir).resolve()
+        root_resolved = self.root_dir.resolve()
+
+        if not target.exists() or not target.is_dir():
+            return False, f"La carpeta no existe: {target}"
+
+        # Evita borrar la raíz de servidores o carpetas fuera del directorio raíz configurado
+        if target == root_resolved or root_resolved not in target.parents:
+            return False, f"Ruta fuera del directorio permitido para eliminar: {target}"
+
+        import shutil
+
+        shutil.rmtree(target, ignore_errors=False)
+        return True, str(target)
+
     def list_saved_servers(self) -> dict[str, dict]:
         """Escanea la carpeta raíz y devuelve un diccionario {etiqueta_ui: info_servidor}."""
         saved_map: dict[str, dict] = {}

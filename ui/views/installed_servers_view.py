@@ -1,5 +1,4 @@
 import os
-import shutil
 from typing import Callable
 import customtkinter as ctk
 
@@ -311,13 +310,31 @@ class InstalledServersView(ctk.CTkFrame):
     def _delete_server(self, path_str: str):
         if not path_str:
             return
+
+        from tkinter import messagebox
+
         abs_path = os.path.abspath(path_str)
+        confirm = messagebox.askyesno(
+            "Eliminar servidor",
+            "¿Seguro que deseas eliminar este servidor y todos sus archivos en disco?\n\n"
+            f"Ruta:\n{abs_path}\n\n"
+            "Esta acción no se puede deshacer.",
+            icon="warning",
+        )
+        if not confirm:
+            return
+
         try:
-            if os.path.isdir(abs_path):
-                shutil.rmtree(abs_path, ignore_errors=False)
-            self.on_log(f"[BIBLIOTECA] Servidor eliminado: {abs_path}")
+            ok, detail = self.store.delete_server(abs_path)
+            if ok:
+                self.on_log(f"[BIBLIOTECA] Servidor eliminado: {detail}")
+            else:
+                self.on_log(f"[AVISO] No se eliminó el servidor: {detail}")
+                messagebox.showwarning("No se pudo eliminar", detail)
         except Exception as e:
             self.on_log(f"[ERROR] No se pudo eliminar '{abs_path}': {e}")
+            messagebox.showerror("Error al eliminar", str(e))
+
         self.refresh_servers()
 
     def _launch_item(self, info: dict):

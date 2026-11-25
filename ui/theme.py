@@ -4,6 +4,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEFAULT_PORTS = {
     "Minecraft (PaperMC)": "25565",
+    "Minecraft (Fabric)": "25565",
+    "Minecraft (Forge)": "25565",
+    "Minecraft (NeoForge)": "25565",
     "Project Zomboid": "16261",
     "Valheim": "2456",
     "Terraria": "7777",
@@ -12,8 +15,14 @@ DEFAULT_PORTS = {
     "Don't Starve Together": "10999",
 }
 
+_MC_ICON = BASE_DIR / "assets" / "img" / "minecraft.png"
+_MC_BG = BASE_DIR / "assets" / "img" / "minecraft fondo.png"
+
 GAME_ICONS = {
-    "Minecraft (PaperMC)": BASE_DIR / "assets" / "img" / "minecraft.png",
+    "Minecraft (PaperMC)": _MC_ICON,
+    "Minecraft (Fabric)": _MC_ICON,
+    "Minecraft (Forge)": _MC_ICON,
+    "Minecraft (NeoForge)": _MC_ICON,
     "Project Zomboid": BASE_DIR / "assets" / "img" / "zomboid.png",
     "Valheim": BASE_DIR / "assets" / "img" / "valheim.png",
     "Terraria": BASE_DIR / "assets" / "img" / "terraria.png",
@@ -23,7 +32,10 @@ GAME_ICONS = {
 }
 
 GAME_BACKGROUNDS = {
-    "Minecraft (PaperMC)": BASE_DIR / "assets" / "img" / "minecraft fondo.png",
+    "Minecraft (PaperMC)": _MC_BG,
+    "Minecraft (Fabric)": _MC_BG,
+    "Minecraft (Forge)": _MC_BG,
+    "Minecraft (NeoForge)": _MC_BG,
     "Project Zomboid": BASE_DIR / "assets" / "img" / "zomboid-fondo.png",
     "Valheim": BASE_DIR / "assets" / "img" / "valheim-fondo.png",
     "Terraria": BASE_DIR / "assets" / "img" / "terraria-fondo.png",
@@ -46,14 +58,19 @@ NV_STYLE = {
     "radius_control": 4,
 }
 
+_MC_THEME = {
+    "primary": "#4C9A2A",
+    "hover": "#3B7A20",
+    "accent": "#76B900",
+    "card_tint": "#1B2118",
+    "border": "#3A4F2F",
+}
+
 GAME_THEMES = {
-    "Minecraft (PaperMC)": {
-        "primary": "#4C9A2A",
-        "hover": "#3B7A20",
-        "accent": "#76B900",
-        "card_tint": "#1B2118",
-        "border": "#3A4F2F",
-    },
+    "Minecraft (PaperMC)": dict(_MC_THEME),
+    "Minecraft (Fabric)": dict(_MC_THEME),
+    "Minecraft (Forge)": dict(_MC_THEME),
+    "Minecraft (NeoForge)": dict(_MC_THEME),
     "Project Zomboid": {
         "primary": "#475569",
         "hover": "#334155",
@@ -98,23 +115,28 @@ GAME_THEMES = {
     },
 }
 
+_MINECRAFT_COMMANDS = [
+    ("time set", "Cambiar hora del mundo", ["day", "noon", "sunset", "night", "midnight"], True),
+    ("weather", "Cambiar clima", ["clear", "rain", "thunder"], True),
+    ("gamemode", "Cambiar modo de juego", ["survival <jugador>", "creative <jugador>", "adventure <jugador>", "spectator <jugador>"], True),
+    ("difficulty", "Cambiar dificultad", ["peaceful", "easy", "normal", "hard"], True),
+    ("save-all", "Guardar el mundo en disco", [], True),
+    ("list", "Listar jugadores conectados", [], True),
+    ("say", "Enviar anuncio global", ["<mensaje>"], True),
+    ("tp", "Teletransportar jugador", ["<jugador1> <jugador2>", "<jugador> <x> <y> <z>"], False),
+    ("give", "Entregar ítems a un jugador", ["<jugador> diamond 64", "<jugador> golden_apple 16"], False),
+    ("gamerule", "Modificar regla del mundo", ["keepInventory true", "keepInventory false", "mobGriefing false"], False),
+    ("op", "Dar permisos de administrador", ["<jugador>"], False),
+    ("kick", "Expulsar jugador", ["<jugador> Motivo"], False),
+    ("ban", "Banear jugador por nombre", ["<jugador> Motivo"], False),
+    ("stop", "Guardar y apagar el servidor", [], False),
+]
+
 GAME_COMMANDS = {
-    "Minecraft (PaperMC)": [
-        ("time set", "Cambiar hora del mundo", ["day", "noon", "sunset", "night", "midnight"], True),
-        ("weather", "Cambiar clima", ["clear", "rain", "thunder"], True),
-        ("gamemode", "Cambiar modo de juego", ["survival <jugador>", "creative <jugador>", "adventure <jugador>", "spectator <jugador>"], True),
-        ("difficulty", "Cambiar dificultad", ["peaceful", "easy", "normal", "hard"], True),
-        ("save-all", "Guardar el mundo en disco", [], True),
-        ("list", "Listar jugadores conectados", [], True),
-        ("say", "Enviar anuncio global", ["<mensaje>"], True),
-        ("tp", "Teletransportar jugador", ["<jugador1> <jugador2>", "<jugador> <x> <y> <z>"], False),
-        ("give", "Entregar ítems a un jugador", ["<jugador> diamond 64", "<jugador> golden_apple 16"], False),
-        ("gamerule", "Modificar regla del mundo", ["keepInventory true", "keepInventory false", "mobGriefing false"], False),
-        ("op", "Dar permisos de administrador", ["<jugador>"], False),
-        ("kick", "Expulsar jugador", ["<jugador> Motivo"], False),
-        ("ban", "Banear jugador por nombre", ["<jugador> Motivo"], False),
-        ("stop", "Guardar y apagar el servidor", [], False),
-    ],
+    "Minecraft (PaperMC)": list(_MINECRAFT_COMMANDS),
+    "Minecraft (Fabric)": list(_MINECRAFT_COMMANDS),
+    "Minecraft (Forge)": list(_MINECRAFT_COMMANDS),
+    "Minecraft (NeoForge)": list(_MINECRAFT_COMMANDS),
     "Project Zomboid": [
         ("save", "Guardar partida actual", [], True),
         ("players", "Listar jugadores conectados", [], True),

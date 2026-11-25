@@ -37,6 +37,7 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
         self._display_addr: str = ""
         self._current_game: str = "Minecraft (PaperMC)"
         self._theme: dict = GAME_THEMES["Minecraft (PaperMC)"]
+        self._catalog_lookup: dict[str, tuple[str, str, list[str]]] = {}
 
         # ---------------- TARJETA DE ESTADO SUPERIOR ----------------
         self.status_card = ctk.CTkFrame(
@@ -388,11 +389,27 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
 
     # ---------------- CATÁLOGO Y SUGERENCIAS DE COMANDOS ----------------
 
+    def _get_commands_for_game(self) -> list[tuple]:
+        direct = GAME_COMMANDS.get(self._current_game)
+        if direct:
+            return list(direct)
+
+        if self._current_game.startswith("Minecraft"):
+            for fallback_key in (
+                "Minecraft (PaperMC)",
+                "Minecraft Java",
+                "Minecraft",
+            ):
+                fallback = GAME_COMMANDS.get(fallback_key)
+                if fallback:
+                    return list(fallback)
+
+        return []
+
     def _populate_command_catalog(self):
-        commands = GAME_COMMANDS.get(self._current_game, [])
+        commands = self._get_commands_for_game()
         self.cmd_count_lbl.configure(text=f"{len(commands)} comandos disponibles")
 
-        # Limpiar chips frecuentes
         for w in self.frequent_frame.winfo_children():
             w.destroy()
 
@@ -413,8 +430,7 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
                 command=lambda b=cmd_base, a=args: self._select_command_base(b, a),
             ).grid(row=r, column=c, padx=3, pady=3, sticky="ew")
 
-        # Llenar desplegable con TODOS los comandos del juego
-        self._catalog_lookup: dict[str, tuple[str, str, list[str]]] = {}
+        self._catalog_lookup = {}
         menu_items: list[str] = []
         for cmd_base, desc, args, _freq in commands:
             display = f"{cmd_base}  —  {desc}"
@@ -426,6 +442,10 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
             self.all_cmds_menu.set(menu_items[0])
             first_base, _desc, first_args = self._catalog_lookup[menu_items[0]]
             self._render_argument_suggestions(first_base, first_args)
+        else:
+            self.all_cmds_menu.configure(values=["Selecciona un comando..."])
+            self.all_cmds_menu.set("Selecciona un comando...")
+            self._render_empty_suggestion()
 
     def _on_catalog_command_selected(self, selected_display: str):
         item = self._catalog_lookup.get(selected_display)
@@ -443,15 +463,13 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
 
     def _update_suggestions_for_input(self):
         typed = self.cmd_entry.get().strip().lower()
-        commands = GAME_COMMANDS.get(self._current_game, [])
+        commands = self._get_commands_for_game()
 
         if not typed:
-            # Mostrar comandos que coinciden o el primero por defecto
             if commands:
                 self._render_argument_suggestions(commands[0][0], commands[0][2])
             return
 
-        # 1. Buscar si el texto empieza con algún comando del juego (ej. "time set" o "time")
         exact_match = None
         partial_matches = []
         for cmd_base, desc, args, _freq in commands:
@@ -464,7 +482,6 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
 
         if exact_match:
             cmd_base, _desc, args = exact_match
-            # Filtrar argumentos si el usuario ya empezó a escribir uno (ej. "time set n" -> "night", "noon")
             rest = typed[len(cmd_base):].strip()
             filtered_args = [a for a in args if a.lower().startswith(rest)] if rest else args
             self._render_argument_suggestions(cmd_base, filtered_args or args)
@@ -540,7 +557,6 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
 
     def _apply_or_run_suggestion(self, full_cmd: str, has_placeholder: bool):
         if has_placeholder:
-            # Si tiene <jugador> o <mensaje>, lo pone en la caja y selecciona el marcador para reemplazarlo rápido
             self.cmd_entry.delete(0, "end")
             self.cmd_entry.insert(0, full_cmd)
             self.cmd_entry.focus_set()
@@ -550,7 +566,6 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
                 self.cmd_entry.select_range(start, end + 1)
                 self.cmd_entry.icursor(end + 1)
         else:
-            # Si es un comando listo (ej. "time set day" o "time set night"), lo ejecuta directo
             self._execute_suggested(full_cmd)
 
     def _execute_suggested(self, command: str):
@@ -565,7 +580,7 @@ class ActiveServerPanel(ctk.CTkScrollableFrame):
         if cmd:
             self.on_send_command(cmd)
         else:
-            self.on_send_command("list")  # el runner avisa si el juego no tiene consola
+            self.on_send_command("list")
 
     def update_players(self, players: list[str]):
         count = len(players)

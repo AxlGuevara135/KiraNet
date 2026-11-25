@@ -6,9 +6,17 @@ from pathlib import Path
 
 class ModManager:
     """Gestiona la instalación, listado, activación y eliminación de mods/plugins por juego."""
+    MC_MOD_ENGINES = (
+        "Minecraft (Fabric)",
+        "Minecraft (Forge)",
+        "Minecraft (NeoForge)",
+    )
 
     GAME_MOD_SUPPORT = {
-        "Minecraft (PaperMC)": {"type": "files", "exts": [".jar"], "label": "Plugins (.jar)"},
+        "Minecraft (PaperMC)": {"type": "unsupported", "exts": [], "label": "PaperMC usa plugins, no mods"},
+        "Minecraft (Fabric)": {"type": "files", "exts": [".jar"], "label": "Mods Fabric (.jar)"},
+        "Minecraft (Forge)": {"type": "files", "exts": [".jar"], "label": "Mods Forge (.jar)"},
+        "Minecraft (NeoForge)": {"type": "files", "exts": [".jar"], "label": "Mods NeoForge (.jar)"},
         "Left 4 Dead 2": {"type": "files", "exts": [".vpk"], "label": "Addons (.vpk)"},
         "7 Days to Die": {"type": "zip_folder", "exts": [".zip"], "label": "Mods (.zip con carpeta / ModInfo.xml)"},
         "Valheim": {"type": "files", "exts": [".dll", ".zip"], "label": "Plugins BepInEx (.dll / .zip)"},
@@ -98,6 +106,9 @@ class ModManager:
                 for wid in ids
             ]
 
+        if game_name in cls.MC_MOD_ENGINES:
+            return cls._scan_files(sdir / "mods", [".jar"])
+
         return []
 
     @staticmethod
@@ -158,6 +169,12 @@ class ModManager:
                 )
             shutil.copy2(src, bepinex_plugins / src.name)
             return f"Plugin '{src.name}' copiado a BepInEx/plugins."
+
+        if game_name in cls.MC_MOD_ENGINES:
+            dest_dir = sdir / "mods"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest_dir / src.name)
+            return f"Mod '{src.name}' instalado en /mods."
 
         raise ValueError(f"{game_name} no utiliza archivos locales desde este selector.")
 
@@ -308,4 +325,6 @@ class ModManager:
             return sdir / "Mods" / mod_id
         if game_name == "Valheim":
             return sdir / "BepInEx" / "plugins" / mod_id
+        if game_name in ModManager.MC_MOD_ENGINES:
+            return sdir / "mods" / mod_id
         return None

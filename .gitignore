@@ -9,3 +9,9 @@ __pycache__/
 .idea/
 .vscode/
 *.log
+tools/*
+!tools/.gitkeep
+runtime/*
+!runtime/.gitkeep
+test_servers/*
+!test_servers/.gitkeep

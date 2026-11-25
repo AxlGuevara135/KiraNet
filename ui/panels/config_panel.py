@@ -11,7 +11,7 @@ from PIL import Image
 
 from core.game_configs import write_game_config
 from core.server_store import ServerStore
-from games.minecraft_paper import MinecraftPaperServer
+from games.minecraft_server import MinecraftServerManager
 from games.steam_server import SteamGameServer
 from ui.dialogs.mods_dialog import ModsManagerDialog
 from ui.dialogs.status_modal import KiraNetAlertModal
@@ -63,8 +63,48 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self._syncing_ram = False
 
         self._build_ui()
-        self._on_game_change("Minecraft (PaperMC)")
+        self._on_game_change("Minecraft Java")
         self.refresh_saved_servers()
+
+    @staticmethod
+    def _is_minecraft_selection(selected_game: str) -> bool:
+        return selected_game == "Minecraft Java" or selected_game.startswith("Minecraft (")
+
+    def _effective_game_name(self, selected_game: str | None = None) -> str:
+        game = selected_game or self.game_menu.get()
+        if game == "Minecraft Java":
+            engine = self.mc_engine_menu.get() if hasattr(self, "mc_engine_menu") else "PaperMC"
+            return f"Minecraft ({engine})"
+        if game.startswith("Minecraft ("):
+            return game
+        return game
+
+    @staticmethod
+    def _supports_mods_for_game(game_name: str) -> bool:
+        """Solo permite mods de Minecraft en motores con soporte de mods (no PaperMC)."""
+        if game_name == "Minecraft (PaperMC)":
+            return False
+        return True
+
+    def _sync_mods_button_state(self, game_name: str):
+        if not hasattr(self, "mods_btn"):
+            return
+        if game_name == "Minecraft (PaperMC)":
+            self.mods_btn.configure(
+                state="disabled",
+                text="🚫  MODS NO DISPONIBLES EN PAPERMC",
+                fg_color="#222222",
+                hover_color="#222222",
+                border_color="#3A3A3A",
+            )
+        else:
+            self.mods_btn.configure(
+                state="normal",
+                text="🧩  GESTIONAR MODS / PLUGINS",
+                fg_color="#3B0764",
+                hover_color="#4C1D95",
+                border_color="#6D28D9",
+            )
 
     def _emit_progress(self, value: float, status: str):
         if self.on_progress:
@@ -220,10 +260,13 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         )
         self.sec_game_lbl.pack(anchor="w", padx=20, pady=(0, 6))
 
+        game_row = ctk.CTkFrame(self, fg_color="transparent")
+        game_row.pack(fill="x", padx=20, pady=(0, 12))
+
         self.game_menu = ctk.CTkOptionMenu(
-            self,
+            game_row,
             values=[
-                "Minecraft (PaperMC)",
+                "Minecraft Java",
                 "Project Zomboid",
                 "Valheim",
                 "Terraria",
@@ -231,14 +274,36 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 "Left 4 Dead 2",
                 "Don't Starve Together",
             ],
-            width=500,
+            width=290,
             height=40,
             corner_radius=NV_STYLE["radius_control"],
             font=("Segoe UI", 14, "bold"),
             dropdown_font=("Segoe UI", 13),
             command=self._on_game_change,
         )
-        self.game_menu.pack(padx=20, pady=(0, 12), anchor="w")
+        self.game_menu.pack(side="left")
+
+        self.mc_engine_frame = ctk.CTkFrame(game_row, fg_color="transparent")
+        ctk.CTkLabel(
+            self.mc_engine_frame,
+            text="Motor:",
+            font=("Segoe UI", 12, "bold"),
+            text_color=NV_STYLE["text_secondary"],
+        ).pack(side="left", padx=(14, 6))
+
+        self.mc_engine_menu = ctk.CTkOptionMenu(
+            self.mc_engine_frame,
+            values=["PaperMC", "Fabric", "Forge", "NeoForge"],
+            width=145,
+            height=40,
+            corner_radius=NV_STYLE["radius_control"],
+            fg_color=NV_STYLE["bg_control"],
+            button_color="#333333",
+            font=("Segoe UI", 13, "bold"),
+            command=self._on_mc_engine_change,
+        )
+        self.mc_engine_menu.set("PaperMC")
+        self.mc_engine_menu.pack(side="left")
 
         # Carpeta
         ctk.CTkLabel(
@@ -714,20 +779,29 @@ class ConfigPanel(ctk.CTkScrollableFrame):
     # ---------------- MODS Y CONFIGURACIÓN AVANZADA ----------------
 
     def _open_mods_dialog(self):
-        selected_game = self.game_menu.get()
+        effective_game = self._effective_game_name()
+        if not self._supports_mods_for_game(effective_game):
+            messagebox.showinfo(
+                "Mods no disponibles",
+                "Minecraft (PaperMC) no admite mods del lado del servidor (usa plugins). "
+                "Cambia el motor a Fabric, Forge o NeoForge para gestionar mods.",
+                parent=self.winfo_toplevel(),
+            )
+            return
+
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
-        target_dir = self.dir_entry.get().strip() or self.store.build_default_path(selected_game, server_name)
+        target_dir = self.dir_entry.get().strip() or self.store.build_default_path(effective_game, server_name)
         ModsManagerDialog(
             self.winfo_toplevel(),
-            game_name=selected_game,
+            game_name=effective_game,
             server_dir=target_dir,
             on_log=self.on_log,
         )
 
     def _build_draft_config(self) -> dict:
-        selected_game = self.game_menu.get()
+        effective_game = self._effective_game_name()
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
-        port_text = self.port_entry.get().strip() or DEFAULT_PORTS.get(selected_game, "25565")
+        port_text = self.port_entry.get().strip() or DEFAULT_PORTS.get(effective_game, "25565")
         players_text = self.players_entry.get().strip() or "10"
 
         draft: dict[str, str] = {
@@ -735,7 +809,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             "port": port_text,
             "max_players": players_text,
         }
-        if selected_game == "Minecraft (PaperMC)":
+        if MinecraftServerManager.is_minecraft_engine(effective_game):
             draft["difficulty"] = self.diff_menu.get()
             draft["gamemode"] = self.mode_menu.get()
             draft["online_mode"] = "true" if self.online_switch.get() else "false"
@@ -753,13 +827,13 @@ class ConfigPanel(ctk.CTkScrollableFrame):
     def _open_advanced_config_view(self):
         if not self.on_open_advanced_config:
             return
-        selected_game = self.game_menu.get()
+        effective_game = self._effective_game_name()
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
-        target_dir = self.dir_entry.get().strip() or self.store.build_default_path(selected_game, server_name)
-        port_val = int(self.port_entry.get().strip() or DEFAULT_PORTS.get(selected_game, "25565"))
+        target_dir = self.dir_entry.get().strip() or self.store.build_default_path(effective_game, server_name)
+        port_val = int(self.port_entry.get().strip() or DEFAULT_PORTS.get(effective_game, "25565"))
 
         info = {
-            "game": selected_game,
+            "game": effective_game,
             "name": server_name,
             "path": target_dir,
             "port": port_val,
@@ -783,8 +857,8 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             self.players_entry.delete(0, "end")
             self.players_entry.insert(0, str(saved_values["max_players"]))
 
-        game = self.game_menu.get()
-        if game == "Minecraft (PaperMC)":
+        effective_game = self._effective_game_name()
+        if MinecraftServerManager.is_minecraft_engine(effective_game):
             if saved_values.get("difficulty"):
                 self.diff_menu.set(saved_values["difficulty"])
             if saved_values.get("gamemode") in ("survival", "creative", "adventure"):
@@ -851,7 +925,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
     def _on_zerotier_ready(self, zt_ip: str, net_id: str, api_token: str):
         port = int(self.port_entry.get() or 25565)
-        game = self.game_menu.get()
+        game = self._effective_game_name()
 
         self.ip_entry.delete(0, "end")
         self.ip_entry.insert(0, zt_ip)
@@ -884,7 +958,8 @@ class ConfigPanel(ctk.CTkScrollableFrame):
     def _sync_server_folder_path(self):
         if self._custom_dir_selected:
             return
-        new_path = self.store.build_default_path(self.game_menu.get(), self.motd_entry.get())
+        effective_game = self._effective_game_name()
+        new_path = self.store.build_default_path(effective_game, self.motd_entry.get())
         self.dir_entry.delete(0, "end")
         self.dir_entry.insert(0, new_path)
 
@@ -907,11 +982,25 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         if not info:
             return
 
+        stored_game = info["game"]
         self.pending_advanced_config.clear()
         self._custom_dir_selected = True
-        self.game_menu.set(info["game"])
-        self._apply_game_theme(info["game"])
-        self._update_game_icon(info["game"])
+
+        if stored_game.startswith("Minecraft (") and stored_game.endswith(")"):
+            engine = stored_game.split("(", 1)[1][:-1]
+            self.game_menu.set("Minecraft Java")
+            if hasattr(self, "mc_engine_frame"):
+                self.mc_engine_frame.pack(side="left")
+            if engine in ("PaperMC", "Fabric", "Forge", "NeoForge"):
+                self.mc_engine_menu.set(engine)
+        else:
+            self.game_menu.set(stored_game)
+            if hasattr(self, "mc_engine_frame"):
+                self.mc_engine_frame.pack_forget()
+
+        self._apply_game_theme(stored_game)
+        self._update_game_icon(stored_game)
+        self._sync_mods_button_state(stored_game)
 
         self.dir_entry.delete(0, "end")
         self.dir_entry.insert(0, info["path"])
@@ -922,7 +1011,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self._custom_dir_selected = False
 
         self.on_log(
-            f"\n[BIBLIOTECA] Servidor seleccionado: {info['name']} ({info['game']}) -> {info['path']}"
+            f"\n[BIBLIOTECA] Servidor seleccionado: {info['name']} ({stored_game}) -> {info['path']}"
         )
 
     def _delete_selected_saved_server(self):
@@ -965,8 +1054,8 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         game_name = info["game"]
         target_dir = info["path"]
         server = (
-            MinecraftPaperServer(server_dir=target_dir, log_callback=self.on_log)
-            if game_name == "Minecraft (PaperMC)"
+            MinecraftServerManager(server_dir=target_dir, game_name=game_name, log_callback=self.on_log)
+            if MinecraftServerManager.is_minecraft_engine(game_name)
             else SteamGameServer(server_dir=target_dir, game_name=game_name, log_callback=self.on_log)
         )
 
@@ -1092,7 +1181,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         return 8
 
     def _update_ram_status_badge(self, gb: int):
-        accent = GAME_THEMES.get(self.game_menu.get(), {}).get("accent", "#76B900")
+        accent = GAME_THEMES.get(self._effective_game_name(), {}).get("accent", "#76B900")
         if gb == self.recommended_ram_gb:
             self.ram_value_lbl.configure(text=f"{gb} GB (Recomendado)", text_color=accent)
         elif gb > self.system_ram_gb - 3:
@@ -1140,21 +1229,38 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         self.ram_slider.set(self.recommended_ram_gb)
         self._on_ram_slider_change(self.recommended_ram_gb)
 
+    def _on_mc_engine_change(self, _engine: str):
+        effective_game = self._effective_game_name()
+        self._sync_mods_button_state(effective_game)
+        if not self._custom_dir_selected:
+            self._sync_server_folder_path()
+        self._load_versions_async(effective_game)
+
     def _on_game_change(self, selected_game: str):
         self._custom_dir_selected = False
         self.pending_advanced_config.clear()
-        self._apply_game_theme(selected_game)
-        self._update_game_icon(selected_game)
+
+        is_mc = self._is_minecraft_selection(selected_game)
+        if hasattr(self, "mc_engine_frame"):
+            if is_mc:
+                self.mc_engine_frame.pack(side="left")
+            else:
+                self.mc_engine_frame.pack_forget()
+
+        effective_game = self._effective_game_name(selected_game)
+        self._apply_game_theme(effective_game)
+        self._update_game_icon(effective_game)
         self._sync_server_folder_path()
+        self._sync_mods_button_state(effective_game)
 
         for widget in self.dynamic_frame.winfo_children():
             widget.grid_forget()
             widget.pack_forget()
 
         self.port_entry.delete(0, "end")
-        self.port_entry.insert(0, DEFAULT_PORTS.get(selected_game, "25565"))
+        self.port_entry.insert(0, DEFAULT_PORTS.get(effective_game, "25565"))
 
-        if selected_game == "Minecraft (PaperMC)":
+        if is_mc:
             self.mc_diff_label.grid(row=0, column=0, padx=14, pady=(10, 2), sticky="w")
             self.diff_menu.grid(row=1, column=0, padx=14, pady=(0, 10), sticky="w")
             self.mc_mode_label.grid(row=0, column=1, padx=14, pady=(10, 2), sticky="w")
@@ -1164,7 +1270,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
             self.steam_pass_label.pack(anchor="w", padx=14, pady=(10, 4))
             self.steam_pass_entry.pack(anchor="w", padx=14, pady=(0, 12))
 
-        self._load_versions_async(selected_game)
+        self._load_versions_async(effective_game)
 
     def _load_versions_async(self, selected_game: str):
         self.version_menu.configure(values=["Cargando..."])
@@ -1173,8 +1279,8 @@ class ConfigPanel(ctk.CTkScrollableFrame):
         def task():
             try:
                 versions = (
-                    MinecraftPaperServer("test_servers").get_available_versions()
-                    if selected_game == "Minecraft (PaperMC)"
+                    MinecraftServerManager("test_servers", game_name=selected_game).get_available_versions()
+                    if MinecraftServerManager.is_minecraft_engine(selected_game)
                     else SteamGameServer("test_servers", selected_game).get_available_versions()
                 )
                 self.after(0, lambda: self.version_menu.configure(values=versions))
@@ -1187,18 +1293,18 @@ class ConfigPanel(ctk.CTkScrollableFrame):
     # ---------------- CREACIÓN Y DESPLIEGUE ----------------
 
     def _start_creation(self):
-        selected_game = self.game_menu.get()
+        effective_game = self._effective_game_name()
         target_dir = self.dir_entry.get()
         selected_version = self.version_menu.get()
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
         net_id = self.zt_net_entry.get().strip()
         api_token = self.zt_token_entry.get().strip()
-        accent = GAME_THEMES.get(selected_game, {}).get("accent", "#76B900")
+        accent = GAME_THEMES.get(effective_game, {}).get("accent", "#76B900")
 
         self.create_btn.configure(state="disabled", text="⏳  DESCARGANDO Y CONFIGURANDO...")
-        self._emit_progress(0.10, f"Preparando instalación de {selected_game}...")
+        self._emit_progress(0.10, f"Preparando instalación de {effective_game}...")
         self.on_log("\n" + "=" * 60)
-        self.on_log(f"Iniciando creación de servidor: {selected_game} -> {target_dir}")
+        self.on_log(f"Iniciando creación de servidor: {effective_game} -> {target_dir}")
 
         def worker():
             try:
@@ -1231,17 +1337,19 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                     "password": self.steam_pass_entry.get(),
                 }
 
-                self._emit_progress(0.30, f"Descargando archivos de {selected_game}...")
-                if selected_game == "Minecraft (PaperMC)":
-                    server = MinecraftPaperServer(server_dir=target_dir, log_callback=self.on_log)
-                    self.on_log("Descargando archivo server.jar desde PaperMC...")
+                self._emit_progress(0.30, f"Descargando archivos de {effective_game}...")
+                if MinecraftServerManager.is_minecraft_engine(effective_game):
+                    server = MinecraftServerManager(
+                        server_dir=target_dir, game_name=effective_game, log_callback=self.on_log
+                    )
+                    self.on_log(f"Descargando archivos de {effective_game}...")
                     server.download_server(selected_version)
                     self._emit_progress(0.55, "Aplicando configuración del servidor...")
                     server.apply_config(config)
-                    self.on_log("Archivos eula.txt, server.properties y start.bat creados.")
+                    self.on_log("Archivos eula.txt, server.properties y script de inicio creados.")
                 else:
                     server = SteamGameServer(
-                        server_dir=target_dir, game_name=selected_game, log_callback=self.on_log
+                        server_dir=target_dir, game_name=effective_game, log_callback=self.on_log
                     )
                     server.download_server(selected_version)
                     self._emit_progress(0.55, "Aplicando configuración del servidor...")
@@ -1250,7 +1358,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 if self.pending_advanced_config:
                     from pathlib import Path
                     write_game_config(
-                        selected_game,
+                        effective_game,
                         Path(target_dir).resolve(),
                         self.pending_advanced_config,
                         log_callback=self.on_log,
@@ -1259,7 +1367,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 self.store.save_metadata(
                     target_dir,
                     {
-                        "game": selected_game,
+                        "game": effective_game,
                         "name": server_name,
                         "version": selected_version,
                         "port": port,
@@ -1280,7 +1388,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                 def launch_and_notify():
                     self.on_launch_requested(
                         server,
-                        selected_game,
+                        effective_game,
                         server_name,
                         port,
                         server_ip_val,
@@ -1291,7 +1399,7 @@ class ConfigPanel(ctk.CTkScrollableFrame):
                         title="Instalación Completa",
                         header_text="Servidor instalado correctamente",
                         message=(
-                            f"La instalación y configuración de '{server_name}' ({selected_game}) "
+                            f"La instalación y configuración de '{server_name}' ({effective_game}) "
                             f"se completó en:\n{target_dir}\n\n"
                             "El servidor ha comenzado a arrancar y la barra mostrará su carga."
                         ),

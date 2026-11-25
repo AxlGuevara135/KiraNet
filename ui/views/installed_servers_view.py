@@ -1,9 +1,11 @@
 import os
+from tkinter import messagebox
 from typing import Callable
 import customtkinter as ctk
 
+from core.mod_manager import ModManager
 from core.server_store import ServerStore
-from games.minecraft_paper import MinecraftPaperServer
+from games.minecraft_server import MinecraftServerManager
 from games.steam_server import SteamGameServer
 from ui.dialogs.mods_dialog import ModsManagerDialog
 from ui.theme import GAME_THEMES, NV_STYLE
@@ -41,6 +43,14 @@ class InstalledServersView(ctk.CTkFrame):
         self._build_header()
         self._build_scroll_area()
         self.refresh_servers()
+
+    @staticmethod
+    def _can_manage_mods(game_name: str, server_path: str) -> bool:
+        """Permite mods solo en motores de mods de Minecraft y demás juegos soportados (no PaperMC)."""
+        if game_name == "Minecraft (PaperMC)":
+            return False
+        support = ModManager.get_support_info(game_name)
+        return support.get("type") != "unsupported"
 
     def _build_header(self):
         header = ctk.CTkFrame(
@@ -245,18 +255,20 @@ class InstalledServersView(ctk.CTkFrame):
             command=lambda d=info: self._configure_item(d),
         ).pack(side="left", padx=(0, 8))
 
+        mods_enabled = self._can_manage_mods(game_name, server_path)
         ctk.CTkButton(
             actions_col,
-            text="🧩 MODS",
+            text="🧩 MODS" if mods_enabled else "🚫 MODS",
             width=92,
             height=34,
             corner_radius=NV_STYLE["radius_control"],
-            fg_color="#3B0764",
-            hover_color="#4C1D95",
+            fg_color="#3B0764" if mods_enabled else "#222222",
+            hover_color="#4C1D95" if mods_enabled else "#222222",
             border_width=1,
-            border_color="#6D28D9",
-            text_color="#FFFFFF",
+            border_color="#6D28D9" if mods_enabled else "#3A3A3A",
+            text_color="#FFFFFF" if mods_enabled else "#7A7A7A",
             font=("Segoe UI", 11, "bold"),
+            state="normal" if mods_enabled else "disabled",
             command=lambda d=info: self._open_mods_item(d),
         ).pack(side="left", padx=(0, 8))
 
@@ -289,10 +301,21 @@ class InstalledServersView(ctk.CTkFrame):
         ).pack(side="left")
 
     def _open_mods_item(self, info: dict):
+        game_name = info.get("game", "Minecraft (PaperMC)")
+        server_path = info.get("path", "")
+        if not self._can_manage_mods(game_name, server_path):
+            messagebox.showinfo(
+                "Mods no disponibles",
+                "Minecraft (PaperMC) no admite mods del lado del servidor (usa plugins). "
+                "Usa un servidor de Minecraft (Fabric), Forge o NeoForge para gestionar mods.",
+                parent=self.winfo_toplevel(),
+            )
+            return
+
         ModsManagerDialog(
             self.winfo_toplevel(),
-            game_name=info.get("game", "Minecraft (PaperMC)"),
-            server_dir=info.get("path", ""),
+            game_name=game_name,
+            server_dir=server_path,
             on_log=self.on_log,
         )
 
@@ -310,8 +333,6 @@ class InstalledServersView(ctk.CTkFrame):
     def _delete_server(self, path_str: str):
         if not path_str:
             return
-
-        from tkinter import messagebox
 
         abs_path = os.path.abspath(path_str)
         confirm = messagebox.askyesno(
@@ -344,8 +365,8 @@ class InstalledServersView(ctk.CTkFrame):
         port = int(info.get("port", 25565))
 
         server = (
-            MinecraftPaperServer(server_dir=target_dir, log_callback=self.on_log)
-            if game_name == "Minecraft (PaperMC)"
+            MinecraftServerManager(server_dir=target_dir, game_name=game_name, log_callback=self.on_log)
+            if MinecraftServerManager.is_minecraft_engine(game_name)
             else SteamGameServer(server_dir=target_dir, game_name=game_name, log_callback=self.on_log)
         )
         self.on_launch_server(server, game_name, server_name, port, "0.0.0.0", "")

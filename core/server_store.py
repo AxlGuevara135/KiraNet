@@ -1,11 +1,15 @@
 import json
 import re
+import shutil
 from pathlib import Path
 
 SERVERS_ROOT = Path("test_servers")
 
 GAME_SLUGS = {
     "Minecraft (PaperMC)": "minecraft",
+    "Minecraft (Fabric)": "minecraft",
+    "Minecraft (Forge)": "minecraft",
+    "Minecraft (NeoForge)": "minecraft",
     "Project Zomboid": "project_zomboid",
     "Valheim": "valheim",
     "Terraria": "terraria",
@@ -58,8 +62,6 @@ class ServerStore:
         if target == root_resolved or root_resolved not in target.parents:
             return False, f"Ruta fuera del directorio permitido para eliminar: {target}"
 
-        import shutil
-
         shutil.rmtree(target, ignore_errors=False)
         return True, str(target)
 
@@ -81,6 +83,7 @@ class ServerStore:
                 server_title = srv_dir.name
                 version = "N/A"
                 port = 25565
+                ram_gb = None
 
                 if meta_file.exists():
                     try:
@@ -89,11 +92,20 @@ class ServerStore:
                         server_title = data.get("name", srv_dir.name)
                         version = data.get("version", "N/A")
                         port = data.get("port", 25565)
+                        ram_gb = data.get("ram_gb")
                     except Exception:
                         pass
 
                 if not game_name:
-                    if (srv_dir / "server.jar").exists():
+                    if (srv_dir / "neoforge-installer.jar").exists():
+                        game_name = "Minecraft (NeoForge)"
+                    elif (srv_dir / "forge-installer.jar").exists() or (srv_dir / "run.bat").exists():
+                        game_name = "Minecraft (Forge)"
+                    elif (srv_dir / ".fabric").exists() or (
+                        (srv_dir / "server.jar").exists() and (srv_dir / "mods").exists()
+                    ):
+                        game_name = "Minecraft (Fabric)"
+                    elif (srv_dir / "server.jar").exists():
                         game_name = "Minecraft (PaperMC)"
                     elif (srv_dir / "StartServer_Custom.bat").exists():
                         game_name = "Project Zomboid"
@@ -103,13 +115,21 @@ class ServerStore:
                         game_name = "Terraria"
 
                 if game_name:
-                    label = f"[{game_name.split()[0]}] {server_title} ({srv_dir.name})"
-                    saved_map[label] = {
+                    short_tag = (
+                        game_name.split("(")[1].rstrip(")")
+                        if "(" in game_name and game_name.endswith(")")
+                        else game_name.split()[0]
+                    )
+                    label = f"[{short_tag}] {server_title} ({srv_dir.name})"
+                    entry = {
                         "game": game_name,
                         "name": server_title,
                         "version": version,
                         "port": port,
                         "path": str(srv_dir.as_posix()),
                     }
+                    if ram_gb is not None:
+                        entry["ram_gb"] = ram_gb
+                    saved_map[label] = entry
 
         return saved_map

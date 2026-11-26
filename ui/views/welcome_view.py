@@ -8,7 +8,6 @@ from ui.theme import GAME_BACKGROUNDS, GAME_ICONS, GAME_THEMES, NV_STYLE, WELCOM
 class WelcomeView(ctk.CTkFrame):
     """Pantalla de inicio estilo NVIDIA Broadcast con tema inicial violeta y persistencia al pasar el mouse."""
 
-    # Paleta neutra/violeta que combina con inicio-fondo.png
     NEUTRAL_THEME = {
         "primary": "#7C3AED",
         "hover": "#6D28D9",
@@ -25,6 +24,14 @@ class WelcomeView(ctk.CTkFrame):
         ("7 Days to Die", "Hordas · Mundo Abierto"),
         ("Left 4 Dead 2", "Campaña · Versus Coop"),
         ("Don't Starve Together", "Supervivencia · Klei"),
+        ("Squad", "Táctico · Escuadras 100p"),
+        ("Arma III", "Simulación Militar · Coop"),
+        ("ARK", "Supervivencia · Dinos"),
+        ("DayZ", "Supervivencia · Mundo Abierto"),
+        ("Rust", "Supervivencia · PvP/PvE"),
+        ("Conan", "Supervivencia · Exiles"),
+        ("The Forest", "Supervivencia · Terror Coop"),
+        ("Sons of the Forest", "Supervivencia · Secuela Coop"),
     ]
 
     FEATURES = [
@@ -52,15 +59,13 @@ class WelcomeView(ctk.CTkFrame):
         self._bg_cache: dict[str, ctk.CTkImage] = {}
         self._active_preview_game: str | None = None
 
-        # 1. Fondo dinámico a pantalla completa (1600x900)
         self.bg_label = ctk.CTkLabel(self, text="")
         self.bg_label.place(x=0, y=0, relwidth=1.0, relheight=1.0)
 
-        # 2. Contenedor principal centrado con estructura limpia
         self.center_shell = ctk.CTkFrame(
             self,
-            width=1120,
-            height=680,
+            width=1140,
+            height=720,
             fg_color=NV_STYLE["bg_surface"],
             corner_radius=NV_STYLE["radius_card"],
             border_width=1,
@@ -69,7 +74,6 @@ class WelcomeView(ctk.CTkFrame):
         self.center_shell.place(relx=0.5, rely=0.5, anchor="center")
         self.center_shell.pack_propagate(False)
 
-        # ---------------- BARRA SUPERIOR DE ESTADO ----------------
         top_bar = ctk.CTkFrame(
             self.center_shell,
             height=46,
@@ -97,14 +101,12 @@ class WelcomeView(ctk.CTkFrame):
 
         ctk.CTkFrame(self.center_shell, height=1, fg_color="#2C2C2C", corner_radius=0).pack(fill="x")
 
-        # ---------------- CUERPO PRINCIPAL EN 2 COLUMNAS ----------------
         body = ctk.CTkFrame(self.center_shell, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=36, pady=24)
         body.grid_columnconfigure(0, weight=3)
         body.grid_columnconfigure(1, weight=2)
         body.grid_rowconfigure(0, weight=1)
 
-        # === COLUMNA IZQUIERDA: HERO, ACCIONES Y 6 FEATURE CARDS (2x3) ===
         left_col = ctk.CTkFrame(body, fg_color="transparent")
         left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 28))
 
@@ -135,7 +137,6 @@ class WelcomeView(ctk.CTkFrame):
             justify="left",
         ).pack(anchor="w", pady=(8, 16))
 
-        # Botones principales sincronizados con el tema activo
         actions_frame = ctk.CTkFrame(left_col, fg_color="transparent")
         actions_frame.pack(fill="x", pady=(0, 14))
 
@@ -186,7 +187,6 @@ class WelcomeView(ctk.CTkFrame):
         )
         self.join_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
 
-        # Cuadrícula 2x3 de 6 Tarjetas de Características (Feature Cards)
         features_grid = ctk.CTkFrame(left_col, fg_color="transparent")
         features_grid.pack(fill="both", expand=True, pady=(4, 0))
         features_grid.grid_columnconfigure((0, 1, 2), weight=1)
@@ -225,7 +225,6 @@ class WelcomeView(ctk.CTkFrame):
                 justify="left",
             ).pack(anchor="w", padx=12, pady=(0, 10))
 
-        # === COLUMNA DERECHA: JUEGOS SOPORTADOS (INTERACTIVO Y PERSISTENTE) ===
         self.right_card = ctk.CTkFrame(
             body,
             fg_color="#171717",
@@ -257,25 +256,33 @@ class WelcomeView(ctk.CTkFrame):
             fill="x", padx=18, pady=(0, 8)
         )
 
+        games_scroll = ctk.CTkScrollableFrame(
+            self.right_card,
+            fg_color="transparent",
+            scrollbar_button_color="#2E2E2E",
+            scrollbar_button_hover_color="#3F3F3F",
+        )
+        games_scroll.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
         self.game_rows: list[tuple[str, ctk.CTkFrame, ctk.CTkLabel]] = []
         for game_name, subtitle in self.SHOWCASE_GAMES:
             row = ctk.CTkFrame(
-                self.right_card,
-                height=58,
+                games_scroll,
+                height=56,
                 fg_color="#1E1E1E",
                 corner_radius=NV_STYLE["radius_control"],
                 border_width=1,
                 border_color="#2A2A2A",
             )
-            row.pack(fill="x", padx=18, pady=4)
+            row.pack(fill="x", padx=4, pady=3)
             row.pack_propagate(False)
 
-            icon_lbl = ctk.CTkLabel(row, text="", width=36, height=36)
-            icon_lbl.pack(side="left", padx=(12, 10))
+            icon_lbl = ctk.CTkLabel(row, text="", width=34, height=34)
+            icon_lbl.pack(side="left", padx=(10, 10))
             self._load_small_icon(game_name, icon_lbl)
 
             txt_box = ctk.CTkFrame(row, fg_color="transparent")
-            txt_box.pack(side="left", fill="both", expand=True, pady=8)
+            txt_box.pack(side="left", fill="both", expand=True, pady=6)
 
             name_lbl = ctk.CTkLabel(
                 txt_box,
@@ -301,9 +308,8 @@ class WelcomeView(ctk.CTkFrame):
                 font=("Consolas", 10, "bold"),
                 text_color=GAME_THEMES.get(game_name, {}).get("accent", "#76B900"),
             )
-            badge_lbl.pack(side="right", padx=14)
+            badge_lbl.pack(side="right", padx=12)
 
-            # Al pasar el mouse o hacer clic, fija ese juego hasta pasar por otro
             for widget in (row, icon_lbl, txt_box, name_lbl, sub_lbl, badge_lbl):
                 widget.bind("<Enter>", lambda _e, g=game_name: self._preview_game_theme(g))
                 widget.bind("<Button-1>", lambda _e, g=game_name: self._preview_game_theme(g))
@@ -316,15 +322,13 @@ class WelcomeView(ctk.CTkFrame):
         if self.on_open_installed:
             self.on_open_installed()
 
-    # ---------------- FONDO E ÍCONOS ----------------
-
     def _load_small_icon(self, game_name: str, target_label: ctk.CTkLabel):
         icon_path = GAME_ICONS.get(game_name)
         if icon_path and icon_path.exists():
             try:
                 with Image.open(icon_path) as img:
                     ctk_icon = ctk.CTkImage(
-                        light_image=img.copy(), dark_image=img.copy(), size=(32, 32)
+                        light_image=img.copy(), dark_image=img.copy(), size=(30, 30)
                     )
                     target_label.configure(image=ctk_icon, text="")
                     return
@@ -404,8 +408,6 @@ class WelcomeView(ctk.CTkFrame):
                 row.configure(fg_color="#252525", border_color=theme["border"])
             else:
                 row.configure(fg_color="#1E1E1E", border_color="#2A2A2A")
-
-    # ---------------- ANIMACIÓN DE ENTRADA ----------------
 
     def play_intro_animation(self):
         self._set_neutral_background()

@@ -6,6 +6,7 @@ from pathlib import Path
 
 class ModManager:
     """Gestiona la instalación, listado, activación y eliminación de mods/plugins por juego."""
+
     MC_MOD_ENGINES = (
         "Minecraft (Fabric)",
         "Minecraft (Forge)",
@@ -23,6 +24,14 @@ class ModManager:
         "Project Zomboid": {"type": "workshop_pz", "exts": [], "label": "Steam Workshop (ID o URL)"},
         "Don't Starve Together": {"type": "workshop_dst", "exts": [], "label": "Steam Workshop (ID o URL)"},
         "Terraria": {"type": "unsupported", "exts": [], "label": "No soportado en Terraria Vanilla"},
+        "Squad": {"type": "zip_folder", "exts": [".zip"], "label": "Mods en /SquadGame/Plugins (.zip o carpeta)"},
+        "Arma III": {"type": "zip_folder", "exts": [".zip"], "label": "Addons @Mod en raíz del servidor (.zip)"},
+        "ARK": {"type": "zip_folder", "exts": [".zip"], "label": "Mods en /ShooterGame/Content/Mods (.zip)"},
+        "DayZ": {"type": "zip_folder", "exts": [".zip"], "label": "Mods @Mod en raíz del servidor (.zip)"},
+        "Rust": {"type": "files", "exts": [".cs"], "label": "Plugins uMod/Oxide (.cs)"},
+        "Conan": {"type": "files", "exts": [".pak"], "label": "Mods Conan Sandbox (.pak)"},
+        "The Forest": {"type": "unsupported", "exts": [], "label": "Servidor dedicado sin gestor de mods"},
+        "Sons of the Forest": {"type": "unsupported", "exts": [], "label": "Servidor dedicado sin gestor de mods"},
     }
 
     @classmethod
@@ -63,18 +72,22 @@ class ModManager:
             return cls._scan_files(sdir / "BepInEx" / "plugins", [".dll"])
 
         if game_name == "7 Days to Die":
-            mods_dir = sdir / "Mods"
-            if not mods_dir.exists():
-                return []
-            items: list[dict] = []
-            for entry in sorted(mods_dir.iterdir()):
-                if entry.is_dir():
-                    enabled = not entry.name.endswith(".disabled")
-                    clean_name = entry.name.removesuffix(".disabled")
-                    items.append(
-                        {"name": clean_name, "id": entry.name, "enabled": enabled, "kind": "folder"}
-                    )
-            return items
+            return cls._scan_folders(sdir / "Mods")
+
+        if game_name == "Squad":
+            return cls._scan_folders(sdir / "SquadGame" / "Plugins")
+
+        if game_name in ("Arma III", "DayZ"):
+            return cls._scan_folders(sdir, prefix="@")
+
+        if game_name == "ARK":
+            return cls._scan_folders(sdir / "ShooterGame" / "Content" / "Mods")
+
+        if game_name == "Rust":
+            return cls._scan_files(sdir / "oxide" / "plugins", [".cs"])
+
+        if game_name == "Conan":
+            return cls._scan_files(sdir / "ConanSandbox" / "Mods", [".pak"])
 
         if game_name == "Project Zomboid":
             ini_path = Path.home() / "Zomboid" / "Server" / "kiranet.ini"
@@ -125,6 +138,23 @@ class ModManager:
                 results.append({"name": base_name, "id": f.name, "enabled": enabled, "kind": "file"})
         return results
 
+    @staticmethod
+    def _scan_folders(folder: Path, prefix: str = "") -> list[dict]:
+        if not folder.exists():
+            return []
+        items: list[dict] = []
+        for entry in sorted(folder.iterdir()):
+            if not entry.is_dir():
+                continue
+            if prefix and not entry.name.startswith(prefix):
+                continue
+            enabled = not entry.name.endswith(".disabled")
+            clean_name = entry.name.removesuffix(".disabled")
+            items.append(
+                {"name": clean_name, "id": entry.name, "enabled": enabled, "kind": "folder"}
+            )
+        return items
+
     # ---------------- INSTALAR MODS ----------------
 
     @classmethod
@@ -154,6 +184,43 @@ class ModManager:
             with zipfile.ZipFile(src, "r") as zf:
                 zf.extractall(mods_dir)
             return f"Mod '{src.stem}' extraído en /Mods."
+
+        if game_name == "Squad":
+            dest_dir = sdir / "SquadGame" / "Plugins"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            if src.suffix.lower() != ".zip":
+                raise ValueError("Para Squad selecciona un archivo .zip con la carpeta del plugin/mod.")
+            with zipfile.ZipFile(src, "r") as zf:
+                zf.extractall(dest_dir)
+            return f"Mod '{src.stem}' extraído en /SquadGame/Plugins."
+
+        if game_name in ("Arma III", "DayZ"):
+            if src.suffix.lower() != ".zip":
+                raise ValueError(f"Para {game_name} selecciona un archivo .zip con la carpeta @Mod.")
+            with zipfile.ZipFile(src, "r") as zf:
+                zf.extractall(sdir)
+            return f"Mod '{src.stem}' extraído en la raíz de {game_name}."
+
+        if game_name == "ARK":
+            dest_dir = sdir / "ShooterGame" / "Content" / "Mods"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            if src.suffix.lower() != ".zip":
+                raise ValueError("Para ARK selecciona un archivo .zip con la carpeta del mod.")
+            with zipfile.ZipFile(src, "r") as zf:
+                zf.extractall(dest_dir)
+            return f"Mod '{src.stem}' extraído en /ShooterGame/Content/Mods."
+
+        if game_name == "Rust":
+            dest_dir = sdir / "oxide" / "plugins"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest_dir / src.name)
+            return f"Plugin '{src.name}' instalado en /oxide/plugins."
+
+        if game_name == "Conan":
+            dest_dir = sdir / "ConanSandbox" / "Mods"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest_dir / src.name)
+            return f"Mod '{src.name}' instalado en /ConanSandbox/Mods."
 
         if game_name == "Valheim":
             bepinex_plugins = sdir / "BepInEx" / "plugins"
@@ -325,6 +392,16 @@ class ModManager:
             return sdir / "Mods" / mod_id
         if game_name == "Valheim":
             return sdir / "BepInEx" / "plugins" / mod_id
+        if game_name == "Squad":
+            return sdir / "SquadGame" / "Plugins" / mod_id
+        if game_name in ("Arma III", "DayZ"):
+            return sdir / mod_id
+        if game_name == "ARK":
+            return sdir / "ShooterGame" / "Content" / "Mods" / mod_id
+        if game_name == "Rust":
+            return sdir / "oxide" / "plugins" / mod_id
+        if game_name == "Conan":
+            return sdir / "ConanSandbox" / "Mods" / mod_id
         if game_name in ModManager.MC_MOD_ENGINES:
             return sdir / "mods" / mod_id
         return None

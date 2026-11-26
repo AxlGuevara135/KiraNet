@@ -13,6 +13,14 @@ DEFAULT_PORTS = {
     "7 Days to Die": "26900",
     "Left 4 Dead 2": "27015",
     "Don't Starve Together": "10999",
+    "Squad": "7787",
+    "Arma III": "2302",
+    "ARK": "7777",
+    "DayZ": "2302",
+    "Rust": "28015",
+    "Conan": "7777",
+    "The Forest": "27015",
+    "Sons of the Forest": "8766",
 }
 
 _MC_ICON = BASE_DIR / "assets" / "img" / "minecraft.png"
@@ -29,6 +37,14 @@ GAME_ICONS = {
     "7 Days to Die": BASE_DIR / "assets" / "img" / "7days.png",
     "Left 4 Dead 2": BASE_DIR / "assets" / "img" / "l4d2.png",
     "Don't Starve Together": BASE_DIR / "assets" / "img" / "dst.png",
+    "Squad": BASE_DIR / "assets" / "img" / "squad.png",
+    "Arma III": BASE_DIR / "assets" / "img" / "arma3.png",
+    "ARK": BASE_DIR / "assets" / "img" / "ark.png",
+    "DayZ": BASE_DIR / "assets" / "img" / "dayz.png",
+    "Rust": BASE_DIR / "assets" / "img" / "rust.png",
+    "Conan": BASE_DIR / "assets" / "img" / "conan.png",
+    "The Forest": BASE_DIR / "assets" / "img" / "theforest.png",
+    "Sons of the Forest": BASE_DIR / "assets" / "img" / "sonsoftheforest.png",
 }
 
 GAME_BACKGROUNDS = {
@@ -42,6 +58,14 @@ GAME_BACKGROUNDS = {
     "7 Days to Die": BASE_DIR / "assets" / "img" / "7days-fondo.png",
     "Left 4 Dead 2": BASE_DIR / "assets" / "img" / "l4d2-fondo.png",
     "Don't Starve Together": BASE_DIR / "assets" / "img" / "dst-fondo.png",
+    "Squad": BASE_DIR / "assets" / "img" / "squad-fondo.png",
+    "Arma III": BASE_DIR / "assets" / "img" / "arma3-fondo.png",
+    "ARK": BASE_DIR / "assets" / "img" / "ark-fondo.png",
+    "DayZ": BASE_DIR / "assets" / "img" / "dayz-fondo.png",
+    "Rust": BASE_DIR / "assets" / "img" / "rust-fondo.png",
+    "Conan": BASE_DIR / "assets" / "img" / "conan-fondo.png",
+    "The Forest": BASE_DIR / "assets" / "img" / "theforest-fondo.png",
+    "Sons of the Forest": BASE_DIR / "assets" / "img" / "sonsoftheforest-fondo.png",
 }
 
 WELCOME_BG = BASE_DIR / "assets" / "img" / "inicio-fondo.png"
@@ -112,6 +136,62 @@ GAME_THEMES = {
         "accent": "#C084FC",
         "card_tint": "#1E1926",
         "border": "#48346B",
+    },
+    "Squad": {
+        "primary": "#4D7C0F",
+        "hover": "#3F6212",
+        "accent": "#A3E635",
+        "card_tint": "#1C2117",
+        "border": "#3F5229",
+    },
+    "Arma III": {
+        "primary": "#3F6212",
+        "hover": "#365314",
+        "accent": "#84CC16",
+        "card_tint": "#1A1F16",
+        "border": "#384A24",
+    },
+    "ARK": {
+        "primary": "#0284C7",
+        "hover": "#0369A1",
+        "accent": "#38BDF8",
+        "card_tint": "#161F26",
+        "border": "#274C66",
+    },
+    "DayZ": {
+        "primary": "#15803D",
+        "hover": "#166534",
+        "accent": "#4ADE80",
+        "card_tint": "#162119",
+        "border": "#2B5437",
+    },
+    "Rust": {
+        "primary": "#EA580C",
+        "hover": "#C2410C",
+        "accent": "#FB923C",
+        "card_tint": "#241914",
+        "border": "#5E3422",
+    },
+    "Conan": {
+        "primary": "#B45309",
+        "hover": "#92400E",
+        "accent": "#FBBF24",
+        "card_tint": "#231C15",
+        "border": "#594123",
+    },
+    "The Forest": {
+        "primary": "#0F766E",
+        "hover": "#115E59",
+        "accent": "#2DD4BF",
+        "card_tint": "#152120",
+        "border": "#26524E",
+    },
+    "Sons of the Forest": {
+        "primary": "#0D9488",
+        "hover": "#0F766E",
+        "accent": "#5EEAD4",
+        "card_tint": "#152221",
+        "border": "#275753",
     },
 }
 
@@ -214,5 +294,58 @@ GAME_COMMANDS = {
         ("c_regenerateworld()", "Regenerar mundo desde cero", [], False),
         ("TheNet:Kick", "Expulsar jugador por ID", ['("<userid>")'], False),
         ("c_shutdown(true)", "Guardar y apagar servidor", [], False),
+    ],
+    "Squad": [
+        ("AdminListPlayers", "Listar jugadores y Steam/EOS IDs", [], True),
+        ("AdminBroadcast", "Enviar anuncio global", ["<mensaje>"], True),
+        ("AdminChangeLayer", "Cambiar mapa y capa actual", ["Narva_AAS_v1", "AlBasrah_AAS_v1"], True),
+        ("AdminRestartMatch", "Reiniciar partida actual", [], False),
+        ("AdminKick", "Expulsar jugador", ["<jugador> <motivo>"], False),
+        ("AdminBan", "Banear jugador temporal/permanente", ["<jugador> 0 <motivo>"], False),
+    ],
+    "Arma III": [
+        ("#missions", "Listar misiones disponibles", [], True),
+        ("#restart", "Reiniciar misión actual", [], True),
+        ("#reassign", "Reasignar roles de jugadores", [], True),
+        ("#kick", "Expulsar jugador", ["<jugador>"], False),
+        ("#shutdown", "Apagar servidor dedicado", [], False),
+    ],
+    "ARK": [
+        ("SaveWorld", "Guardar el mundo en disco", [], True),
+        ("ListPlayers", "Listar jugadores conectados", [], True),
+        ("Broadcast", "Enviar mensaje global", ["<mensaje>"], True),
+        ("DoExit", "Guardar y cerrar servidor", [], False),
+    ],
+    "DayZ": [
+        ("#players", "Listar jugadores conectados", [], True),
+        ("#missions", "Listar misiones cargadas", [], True),
+        ("#kick", "Expulsar jugador", ["<jugador>"], False),
+        ("#shutdown", "Cerrar servidor DayZ", [], False),
+    ],
+    "Rust": [
+        ("server.save", "Forzar guardado del mapa", [], True),
+        ("status", "Ver estado y jugadores", [], True),
+        ("say", "Enviar mensaje global en chat", ['"<mensaje>"'], True),
+        ("kick", "Expulsar jugador", ['"<jugador>" "Motivo"'], False),
+        ("ban", "Banear jugador", ['"<jugador>" "Motivo"'], False),
+        ("quit", "Guardar y apagar servidor", [], False),
+    ],
+    "Conan": [
+        ("ListPlayers", "Listar jugadores activos", [], True),
+        ("Broadcast", "Enviar anuncio al servidor", ["<mensaje>"], True),
+        ("KickPlayer", "Expulsar jugador", ["<jugador>"], False),
+        ("BanPlayer", "Banear jugador", ["<jugador>"], False),
+    ],
+    "The Forest": [
+        ("save", "Guardar partida del servidor", [], True),
+        ("players", "Listar jugadores conectados", [], True),
+        ("kick", "Expulsar jugador", ["<jugador>"], False),
+        ("quit", "Cerrar servidor dedicado", [], False),
+    ],
+    "Sons of the Forest": [
+        ("save", "Guardar partida actual", [], True),
+        ("players", "Listar jugadores conectados", [], True),
+        ("kick", "Expulsar jugador", ["<jugador>"], False),
+        ("shutdown", "Guardar y cerrar servidor", [], False),
     ],
 }

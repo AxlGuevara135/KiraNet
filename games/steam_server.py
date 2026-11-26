@@ -33,6 +33,14 @@ GAME_FOLDER_SLUGS = {
     "7 Days to Die": "7_days_to_die",
     "Left 4 Dead 2": "left_4_dead_2",
     "Don't Starve Together": "dont_starve_together",
+    "Squad": "squad",
+    "Arma III": "arma_3",
+    "ARK": "ark",
+    "DayZ": "dayz",
+    "Rust": "rust",
+    "Conan": "conan",
+    "The Forest": "the_forest",
+    "Sons of the Forest": "sons_of_the_forest",
 }
 
 STEAM_GAMES = {
@@ -70,6 +78,53 @@ STEAM_GAMES = {
             "bin64/dontstarve_dedicated_server_nullrenderer_x64.exe",
             "bin/dontstarve_dedicated_server_nullrenderer.exe",
         ],
+    },
+    "Squad": {
+        "app_id": "403700",
+        "exe_candidates": [
+            "SquadGameServer.exe",
+            "Binaries/Win64/SquadGameServer.exe",
+        ],
+    },
+    "Arma III": {
+        "app_id": "233780",
+        "exe_candidates": [
+            "arma3server_x64.exe",
+            "arma3server.exe",
+        ],
+    },
+    "ARK": {
+        "app_id": "376030",
+        "exe_candidates": [
+            "ShooterGame/Binaries/Win64/ShooterGameServer.exe",
+            "ShooterGameServer.exe",
+        ],
+    },
+    "DayZ": {
+        "app_id": "223350",
+        "exe_candidates": [
+            "DayZServer_x64.exe",
+            "DayZServer.exe",
+        ],
+    },
+    "Rust": {
+        "app_id": "258550",
+        "exe_candidates": ["RustDedicated.exe"],
+    },
+    "Conan": {
+        "app_id": "443030",
+        "exe_candidates": [
+            "ConanSandboxServer.exe",
+            "ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Test.exe",
+        ],
+    },
+    "The Forest": {
+        "app_id": "556450",
+        "exe_candidates": ["DedicatedServer/TheForestDedicatedServer.exe", "TheForestDedicatedServer.exe"],
+    },
+    "Sons of the Forest": {
+        "app_id": "2465200",
+        "exe_candidates": ["SonsOfTheForestDS.exe"],
     },
 }
 
@@ -508,6 +563,139 @@ class SteamGameServer:
 
             start_bat.write_text(self._dst_start_bat_text(), encoding="utf-8")
 
+        elif self.game_name == "Squad":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            cfg_dir = self.server_dir / "SquadGame" / "ServerConfig"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "Server.cfg").write_text(
+                f"ServerName={clean_motd}\n"
+                f"MaxPlayers={max_players}\n"
+                f"ServerPassword={clean_pass}\n"
+                "ShouldAdvertise=true\n",
+                encoding="utf-8",
+            )
+            exe_rel = "SquadGameServer.exe" if (self.server_dir / "SquadGameServer.exe").exists() else "Binaries\\Win64\\SquadGameServer.exe"
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0{exe_rel}" Port={port} QueryPort={port + 1} FIXEDMAXPLAYERS={max_players} -log\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "Arma III":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            cfg_file = self.server_dir / "kiranet_server.cfg"
+            cfg_file.write_text(
+                f'hostname = "{clean_motd}";\n'
+                f'password = "{clean_pass}";\n'
+                f'passwordAdmin = "{clean_pass}";\n'
+                f"maxPlayers = {max_players};\n"
+                "persistent = 1;\n"
+                "class Missions {};\n",
+                encoding="utf-8",
+            )
+            exe_name = "arma3server_x64.exe" if (self.server_dir / "arma3server_x64.exe").exists() else "arma3server.exe"
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0{exe_name}" -port={port} -config="kiranet_server.cfg" -world=empty\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "ARK":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            exe_rel = (
+                "ShooterGame\\Binaries\\Win64\\ShooterGameServer.exe"
+                if (self.server_dir / "ShooterGame" / "Binaries" / "Win64" / "ShooterGameServer.exe").exists()
+                else "ShooterGameServer.exe"
+            )
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0{exe_rel}" TheIsland?listen?SessionName="{clean_motd}"?ServerPassword={clean_pass}?ServerAdminPassword={clean_pass}?MaxPlayers={max_players}?Port={port}?QueryPort={port + 1} -server -log\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "DayZ":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            cfg_file = self.server_dir / "kiranet_dayz.cfg"
+            cfg_file.write_text(
+                f'hostname = "{clean_motd}";\n'
+                f'password = "{clean_pass}";\n'
+                f'passwordAdmin = "{clean_pass}";\n'
+                f"maxPlayers = {max_players};\n"
+                "verifySignatures = 2;\n"
+                "forceSameBuild = 1;\n"
+                "disableVoN = 0;\n"
+                "vonCodecQuality = 10;\n"
+                "class Missions {\n"
+                "  class DayZ {\n"
+                '    template = "dayzOffline.chernarusplus";\n'
+                "  };\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            exe_name = "DayZServer_x64.exe" if (self.server_dir / "DayZServer_x64.exe").exists() else "DayZServer.exe"
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0{exe_name}" -port={port} -config="kiranet_dayz.cfg" -profiles=KiraNetProfile -dologs -adminlog -netlog\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "Rust":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0RustDedicated.exe" -batchmode -nographics +server.port {port} +server.maxplayers {max_players} +server.hostname "{clean_motd}" +server.worldsize 3000 +server.seed 12345 +rcon.port {port + 15} +rcon.password "{clean_pass}" +rcon.web 1\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "Conan":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            exe_rel = (
+                "ConanSandbox\\Binaries\\Win64\\ConanSandboxServer-Win64-Test.exe"
+                if (self.server_dir / "ConanSandbox" / "Binaries" / "Win64" / "ConanSandboxServer-Win64-Test.exe").exists()
+                else "ConanSandboxServer.exe"
+            )
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0{exe_rel}" ConanSandbox?ServerName="{clean_motd}"?AdminPassword={clean_pass}?MaxPlayers={max_players} -Port={port} -QueryPort={port + 1} -log\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "The Forest":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            clean_pass = _clean_quoted_arg(password)
+            exe_rel = (
+                "DedicatedServer\\TheForestDedicatedServer.exe"
+                if (self.server_dir / "DedicatedServer" / "TheForestDedicatedServer.exe").exists()
+                else "TheForestDedicatedServer.exe"
+            )
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0{exe_rel}" -batchmode -nographics -serverip {server_ip if server_ip and server_ip != "0.0.0.0" else "0.0.0.0"} -serversteamport {port + 1} -servergameport {port} -serverqueryport {port + 2} -servername "{clean_motd}" -serverplayers {max_players} -serverpassword "{clean_pass}" -serversteamaccount "" -savefolderpath "%~dp0Saves"\n',
+                encoding="utf-8",
+            )
+
+        elif self.game_name == "Sons of the Forest":
+            clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+            start_bat.write_text(
+                "@echo off\n"
+                'cd /d "%~dp0"\n'
+                f'"%~dp0SonsOfTheForestDS.exe" -batchmode -nographics\n',
+                encoding="utf-8",
+            )
+
         self.log(f"[CONFIG] Configuración y start.bat generados para {self.game_name}.")
 
     # Token de Klei: es obligatorio para servidores dedicados y no se puede generar sin su cuenta.
@@ -575,7 +763,18 @@ class SteamGameServer:
     # Juegos cuya consola acepta comandos por stdin (el resto se lanza sin entrada).
     STDIN_GAMES = {"Project Zomboid", "Terraria", "Don't Starve Together"}
     # Juegos que abren su propia ventana y hay que ocultarla.
-    HIDE_WINDOW_GAMES = {"7 Days to Die", "Left 4 Dead 2"}
+    HIDE_WINDOW_GAMES = {
+        "7 Days to Die",
+        "Left 4 Dead 2",
+        "Squad",
+        "Arma III",
+        "ARK",
+        "DayZ",
+        "Rust",
+        "Conan",
+        "The Forest",
+        "Sons of the Forest",
+    }
 
     TELNET_PORT = 8081
 

@@ -144,6 +144,69 @@ GAME_PARAM_SCHEMAS: dict[str, list[tuple[str, str, str, str, str, list[str] | st
         ("Token y Shards", "klei_token", "Token de servidor Klei (cluster_token.txt)", "entry", "", "pds-g-..."),
         ("Token y Shards", "shard_enabled", "Habilitar multi-shard / cuevas (shard_enabled)", "switch", "false", ""),
     ],
+    "Squad": [
+        ("General y Red", "motd", "Nombre del servidor (ServerName)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto del juego (Port)", "entry", "7787", "7787"),
+        ("General y Red", "query_port", "Puerto Query (QueryPort)", "entry", "7788", "7788"),
+        ("General y Red", "max_players", "Máximo de jugadores (FIXEDMAXPLAYERS)", "entry", "80", "80"),
+        ("General y Red", "password", "Contraseña del servidor (ServerPassword)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("General y Red", "should_advertise", "Anunciar en navegador público (ShouldAdvertise)", "switch", "true", ""),
+    ],
+    "Arma III": [
+        ("General y Red", "motd", "Nombre del servidor (hostname)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto UDP (-port)", "entry", "2302", "2302"),
+        ("General y Red", "max_players", "Máximo de jugadores (maxPlayers)", "entry", "32", "32"),
+        ("General y Red", "password", "Contraseña de acceso (password)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Seguridad y Partida", "admin_password", "Contraseña de Admin (passwordAdmin)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Seguridad y Partida", "persistent", "Partida persistente sin jugadores (persistent)", "switch", "true", ""),
+    ],
+    "ARK": [
+        ("General y Red", "motd", "Nombre de sesión (SessionName)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto del juego (Port)", "entry", "7777", "7777"),
+        ("General y Red", "query_port", "Puerto Query (QueryPort)", "entry", "7778", "7778"),
+        ("General y Red", "max_players", "Máximo de jugadores (MaxPlayers)", "entry", "20", "20"),
+        ("Seguridad y Mundo", "password", "Contraseña de servidor (ServerPassword)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Seguridad y Mundo", "admin_password", "Contraseña de Admin (ServerAdminPassword)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Seguridad y Mundo", "map_name", "Mapa inicial", "combo", "TheIsland", ["TheIsland", "TheCenter", "Ragnarok", "Valguero", "LostIsland", "Fjordur"]),
+    ],
+    "DayZ": [
+        ("General y Red", "motd", "Nombre del servidor (hostname)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto (-port)", "entry", "2302", "2302"),
+        ("General y Red", "max_players", "Máximo de jugadores (maxPlayers)", "entry", "40", "40"),
+        ("General y Red", "password", "Contraseña de acceso (password)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Seguridad y Mundo", "admin_password", "Contraseña de Admin (passwordAdmin)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Seguridad y Mundo", "mission_template", "Plantilla de misión", "combo", "dayzOffline.chernarusplus", ["dayzOffline.chernarusplus", "dayzOffline.enoch"]),
+        ("Seguridad y Mundo", "verify_signatures", "Verificar firmas de mods (verifySignatures)", "switch", "true", ""),
+    ],
+    "Rust": [
+        ("General y Red", "motd", "Nombre del servidor (+server.hostname)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto del servidor (+server.port)", "entry", "28015", "28015"),
+        ("General y Red", "max_players", "Máximo de jugadores (+server.maxplayers)", "entry", "50", "50"),
+        ("General y Red", "password", "Contraseña RCON (+rcon.password)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("Mundo y RCON", "world_size", "Tamaño del mapa (+server.worldsize)", "combo", "3000", ["2000", "3000", "3500", "4000", "4500"]),
+        ("Mundo y RCON", "seed", "Semilla del mapa (+server.seed)", "entry", "12345", "12345"),
+        ("Mundo y RCON", "rcon_port", "Puerto RCON (+rcon.port)", "entry", "28030", "28030"),
+    ],
+    "Conan": [
+        ("General y Red", "motd", "Nombre del servidor (ServerName)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto del juego (-Port)", "entry", "7777", "7777"),
+        ("General y Red", "query_port", "Puerto Query (-QueryPort)", "entry", "7778", "7778"),
+        ("General y Red", "max_players", "Máximo de jugadores (MaxPlayers)", "entry", "20", "20"),
+        ("Seguridad", "password", "Contraseña de Admin (AdminPassword)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+    ],
+    "The Forest": [
+        ("General y Red", "motd", "Nombre del servidor (-servername)", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto del juego (-servergameport)", "entry", "27015", "27015"),
+        ("General y Red", "max_players", "Máximo de jugadores (-serverplayers)", "entry", "8", "8"),
+        ("General y Red", "password", "Contraseña (-serverpassword)", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+        ("General y Red", "server_ip", "IP del servidor (-serverip)", "entry", "0.0.0.0", "0.0.0.0"),
+    ],
+    "Sons of the Forest": [
+        ("General y Red", "motd", "Nombre del servidor", "entry", "Servidor KiraNet", "Servidor KiraNet"),
+        ("General y Red", "port", "Puerto del juego", "entry", "8766", "8766"),
+        ("General y Red", "max_players", "Máximo de jugadores", "entry", "8", "8"),
+        ("General y Red", "password", "Contraseña del servidor", "entry", DEFAULT_SERVER_PASSWORD, DEFAULT_SERVER_PASSWORD),
+    ],
 }
 
 
@@ -374,6 +437,156 @@ def read_game_config(game_name: str, server_dir: Path, fallback: dict | None = N
         if token_file.exists():
             raw_token = token_file.read_text(encoding="utf-8", errors="replace").strip()
             values["klei_token"] = "" if "PEGA_AQUI" in raw_token else raw_token
+
+    elif game_name == "Squad":
+        cfg_file = server_dir / "SquadGame" / "ServerConfig" / "Server.cfg"
+        if cfg_file.exists():
+            for line in cfg_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "=" not in line or line.startswith("//"):
+                    continue
+                k, val = [p.strip() for p in line.split("=", 1)]
+                if k == "ServerName":
+                    values["motd"] = val
+                elif k == "MaxPlayers":
+                    values["max_players"] = val
+                elif k == "ServerPassword":
+                    values["password"] = val
+                elif k == "ShouldAdvertise":
+                    values["should_advertise"] = val.lower()
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            txt = bat.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r"Port=(\d+)", txt)
+            if m:
+                values["port"] = m.group(1)
+            m = re.search(r"QueryPort=(\d+)", txt)
+            if m:
+                values["query_port"] = m.group(1)
+
+    elif game_name == "Arma III":
+        cfg_file = server_dir / "kiranet_server.cfg"
+        if cfg_file.exists():
+            txt = cfg_file.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r'hostname\s*=\s*"([^"]*)"', "motd"),
+                (r'password\s*=\s*"([^"]*)"', "password"),
+                (r'passwordAdmin\s*=\s*"([^"]*)"', "admin_password"),
+                (r"maxPlayers\s*=\s*(\d+)", "max_players"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
+            m = re.search(r"persistent\s*=\s*(\d+)", txt)
+            if m:
+                values["persistent"] = "true" if m.group(1) == "1" else "false"
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            m = re.search(r"-port=(\d+)", bat.read_text(encoding="utf-8", errors="replace"))
+            if m:
+                values["port"] = m.group(1)
+
+    elif game_name == "ARK":
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            txt = bat.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r'SessionName="([^"]*)"', "motd"),
+                (r"ServerPassword=([^?\s]+)", "password"),
+                (r"ServerAdminPassword=([^?\s]+)", "admin_password"),
+                (r"MaxPlayers=(\d+)", "max_players"),
+                (r"Port=(\d+)", "port"),
+                (r"QueryPort=(\d+)", "query_port"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
+            m = re.search(r'"[^"]*"\s+([A-Za-z0-9_]+)\?', txt)
+            if m:
+                values["map_name"] = m.group(1)
+
+    elif game_name == "DayZ":
+        cfg_file = server_dir / "kiranet_dayz.cfg"
+        if cfg_file.exists():
+            txt = cfg_file.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r'hostname\s*=\s*"([^"]*)"', "motd"),
+                (r'password\s*=\s*"([^"]*)"', "password"),
+                (r'passwordAdmin\s*=\s*"([^"]*)"', "admin_password"),
+                (r"maxPlayers\s*=\s*(\d+)", "max_players"),
+                (r'template\s*=\s*"([^"]*)"', "mission_template"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
+            m = re.search(r"verifySignatures\s*=\s*(\d+)", txt)
+            if m:
+                values["verify_signatures"] = "true" if m.group(1) != "0" else "false"
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            m = re.search(r"-port=(\d+)", bat.read_text(encoding="utf-8", errors="replace"))
+            if m:
+                values["port"] = m.group(1)
+
+    elif game_name == "Rust":
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            txt = bat.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r'\+server\.hostname\s+"([^"]*)"', "motd"),
+                (r"\+server\.port\s+(\d+)", "port"),
+                (r"\+server\.maxplayers\s+(\d+)", "max_players"),
+                (r'\+rcon\.password\s+"([^"]*)"', "password"),
+                (r"\+server\.worldsize\s+(\d+)", "world_size"),
+                (r"\+server\.seed\s+(\d+)", "seed"),
+                (r"\+rcon\.port\s+(\d+)", "rcon_port"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
+
+    elif game_name == "Conan":
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            txt = bat.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r'ServerName="([^"]*)"', "motd"),
+                (r"AdminPassword=([^?\s]+)", "password"),
+                (r"MaxPlayers=(\d+)", "max_players"),
+                (r"-Port=(\d+)", "port"),
+                (r"-QueryPort=(\d+)", "query_port"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
+
+    elif game_name == "The Forest":
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            txt = bat.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r'-servername\s+"([^"]*)"', "motd"),
+                (r"-servergameport\s+(\d+)", "port"),
+                (r"-serverplayers\s+(\d+)", "max_players"),
+                (r'-serverpassword\s+"([^"]*)"', "password"),
+                (r"-serverip\s+(\S+)", "server_ip"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
+
+    elif game_name == "Sons of the Forest":
+        bat = server_dir / "start.bat"
+        if bat.exists():
+            txt = bat.read_text(encoding="utf-8", errors="replace")
+            for pattern, key in [
+                (r"motd=([^\s]+)", "motd"),
+                (r"port=(\d+)", "port"),
+                (r"max_players=(\d+)", "max_players"),
+                (r"password=([^\s]+)", "password"),
+            ]:
+                m = re.search(pattern, txt)
+                if m:
+                    values[key] = m.group(1)
 
     return values
 
@@ -633,6 +846,157 @@ def write_game_config(
             token_path.write_text("PEGA_AQUI_TU_CLUSTER_TOKEN_DE_KLEI", encoding="utf-8")
 
         (server_dir / "start.bat").write_text(SteamGameServer._dst_start_bat_text(), encoding="utf-8")
+
+    elif game_name == "Squad":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        query_port = int(v.get("query_port") or (port + 1))
+        advertise = "true" if v.get("should_advertise", "true") == "true" else "false"
+        cfg_dir = server_dir / "SquadGame" / "ServerConfig"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "Server.cfg").write_text(
+            f"ServerName={clean_motd}\n"
+            f"MaxPlayers={max_players}\n"
+            f"ServerPassword={clean_pass}\n"
+            f"ShouldAdvertise={advertise}\n",
+            encoding="utf-8",
+        )
+        exe_rel = (
+            "SquadGameServer.exe"
+            if (server_dir / "SquadGameServer.exe").exists()
+            else "Binaries\\Win64\\SquadGameServer.exe"
+        )
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0{exe_rel}" Port={port} QueryPort={query_port} FIXEDMAXPLAYERS={max_players} -log\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "Arma III":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        admin_pass = _clean_quoted_arg(v.get("admin_password") or password)
+        persistent = "1" if v.get("persistent", "true") == "true" else "0"
+        (server_dir / "kiranet_server.cfg").write_text(
+            f'hostname = "{clean_motd}";\n'
+            f'password = "{clean_pass}";\n'
+            f'passwordAdmin = "{admin_pass}";\n'
+            f"maxPlayers = {max_players};\n"
+            f"persistent = {persistent};\n"
+            "class Missions {};\n",
+            encoding="utf-8",
+        )
+        exe_name = "arma3server_x64.exe" if (server_dir / "arma3server_x64.exe").exists() else "arma3server.exe"
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0{exe_name}" -port={port} -config="kiranet_server.cfg" -world=empty\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "ARK":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        admin_pass = _clean_quoted_arg(v.get("admin_password") or password)
+        query_port = int(v.get("query_port") or (port + 1))
+        map_name = _clean_quoted_arg(v.get("map_name") or "TheIsland") or "TheIsland"
+        exe_rel = (
+            "ShooterGame\\Binaries\\Win64\\ShooterGameServer.exe"
+            if (server_dir / "ShooterGame" / "Binaries" / "Win64" / "ShooterGameServer.exe").exists()
+            else "ShooterGameServer.exe"
+        )
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0{exe_rel}" {map_name}?listen?SessionName="{clean_motd}"?ServerPassword={clean_pass}?ServerAdminPassword={admin_pass}?MaxPlayers={max_players}?Port={port}?QueryPort={query_port} -server -log\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "DayZ":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        admin_pass = _clean_quoted_arg(v.get("admin_password") or password)
+        mission_tpl = _clean_quoted_arg(v.get("mission_template") or "dayzOffline.chernarusplus")
+        verify_sig = "2" if v.get("verify_signatures", "true") == "true" else "0"
+        (server_dir / "kiranet_dayz.cfg").write_text(
+            f'hostname = "{clean_motd}";\n'
+            f'password = "{clean_pass}";\n'
+            f'passwordAdmin = "{admin_pass}";\n'
+            f"maxPlayers = {max_players};\n"
+            f"verifySignatures = {verify_sig};\n"
+            "forceSameBuild = 1;\n"
+            "disableVoN = 0;\n"
+            "vonCodecQuality = 10;\n"
+            "class Missions {\n"
+            "  class DayZ {\n"
+            f'    template = "{mission_tpl}";\n'
+            "  };\n"
+            "};\n",
+            encoding="utf-8",
+        )
+        exe_name = "DayZServer_x64.exe" if (server_dir / "DayZServer_x64.exe").exists() else "DayZServer.exe"
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0{exe_name}" -port={port} -config="kiranet_dayz.cfg" -profiles=KiraNetProfile -dologs -adminlog -netlog\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "Rust":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        world_size = int(v.get("world_size") or 3000)
+        seed = int(v.get("seed") or 12345)
+        rcon_port = int(v.get("rcon_port") or (port + 15))
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0RustDedicated.exe" -batchmode -nographics +server.port {port} +server.maxplayers {max_players} +server.hostname "{clean_motd}" +server.worldsize {world_size} +server.seed {seed} +rcon.port {rcon_port} +rcon.password "{clean_pass}" +rcon.web 1\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "Conan":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        query_port = int(v.get("query_port") or (port + 1))
+        exe_rel = (
+            "ConanSandbox\\Binaries\\Win64\\ConanSandboxServer-Win64-Test.exe"
+            if (server_dir / "ConanSandbox" / "Binaries" / "Win64" / "ConanSandboxServer-Win64-Test.exe").exists()
+            else "ConanSandboxServer.exe"
+        )
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0{exe_rel}" ConanSandbox?ServerName="{clean_motd}"?AdminPassword={clean_pass}?MaxPlayers={max_players} -Port={port} -QueryPort={query_port} -log\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "The Forest":
+        clean_motd = _clean_quoted_arg(motd) or "Servidor KiraNet"
+        clean_pass = _clean_quoted_arg(password)
+        server_ip = v.get("server_ip") or "0.0.0.0"
+        exe_rel = (
+            "DedicatedServer\\TheForestDedicatedServer.exe"
+            if (server_dir / "DedicatedServer" / "TheForestDedicatedServer.exe").exists()
+            else "TheForestDedicatedServer.exe"
+        )
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0{exe_rel}" -batchmode -nographics -serverip {server_ip} -serversteamport {port + 1} -servergameport {port} -serverqueryport {port + 2} -servername "{clean_motd}" -serverplayers {max_players} -serverpassword "{clean_pass}" -serversteamaccount "" -savefolderpath "%~dp0Saves"\n',
+            encoding="utf-8",
+        )
+
+    elif game_name == "Sons of the Forest":
+        clean_motd = _clean_quoted_arg(motd)
+        clean_pass = _clean_quoted_arg(password)
+        (server_dir / "start.bat").write_text(
+            "@echo off\n"
+            'cd /d "%~dp0"\n'
+            f'"%~dp0SonsOfTheForestDS.exe" -batchmode -nographics rem motd={clean_motd} port={port} max_players={max_players} password={clean_pass}\n',
+            encoding="utf-8",
+        )
 
     if log_callback:
         log_callback(f"[CONFIG] Parámetros completos guardados para {game_name}.")

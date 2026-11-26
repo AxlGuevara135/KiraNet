@@ -778,6 +778,17 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
     # ---------------- MODS Y CONFIGURACIÓN AVANZADA ----------------
 
+    def _current_mc_version(self) -> str:
+        raw_ver = self.version_menu.get().strip() if hasattr(self, "version_menu") else ""
+        if raw_ver and raw_ver not in ("Cargando...", "N/A"):
+            return raw_ver
+        saved_info = self.saved_servers_map.get(self.saved_servers_menu.get()) if hasattr(self, "saved_servers_menu") else None
+        if saved_info:
+            saved_ver = str(saved_info.get("version") or "").strip()
+            if saved_ver and saved_ver not in ("Cargando...", "N/A"):
+                return saved_ver
+        return ""
+
     def _open_mods_dialog(self):
         effective_game = self._effective_game_name()
         if not self._supports_mods_for_game(effective_game):
@@ -791,11 +802,13 @@ class ConfigPanel(ctk.CTkScrollableFrame):
 
         server_name = self.motd_entry.get().strip() or "Servidor KiraNet"
         target_dir = self.dir_entry.get().strip() or self.store.build_default_path(effective_game, server_name)
+        mc_ver = self._current_mc_version() if MinecraftServerManager.is_minecraft_engine(effective_game) else ""
         ModsManagerDialog(
             self.winfo_toplevel(),
             game_name=effective_game,
             server_dir=target_dir,
             on_log=self.on_log,
+            mc_version=mc_ver,
         )
 
     def _build_draft_config(self) -> dict:
